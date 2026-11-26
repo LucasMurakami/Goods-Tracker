@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="build_runner" type="FlutterRunConfigurationType" factoryName="Flutter">
+    <option name="additionalArgs" value="pub run build_runner build --delete-conflicting-outputs" />
+    <option name="filePath" value="$PROJECT_DIR$/app/pubspec.yaml" />
+    <method v="2" />
+  </configuration>
+</component>

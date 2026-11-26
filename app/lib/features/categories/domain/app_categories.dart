@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+
+class CategoryDefinition {
+  final String key;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final int attentionDays;
+  final int urgentDays;
+  final int sortOrder;
+  final String keywords;
+
+  const CategoryDefinition({
+    required this.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.attentionDays,
+    required this.urgentDays,
+    required this.sortOrder,
+    required this.keywords,
+  });
+}
+
+class AppCategories {
+  AppCategories._();
+
+  static const CategoryDefinition defaultCategory = CategoryDefinition(
+    key: 'other',
+    label: 'Outros',
+    icon: Icons.shopping_bag_outlined,
+    color: Color(0xFF2E6930),
+    attentionDays: 7,
+    urgentDays: 2,
+    sortOrder: 11,
+    keywords: 'outros variados diversos utilidades',
+  );
+
+  static const List<CategoryDefinition> all = [
+    CategoryDefinition(
+      key: 'dairy',
+      label: 'Laticínios e ovos',
+      icon: Icons.egg_alt_outlined,
+      color: Color(0xFF1976D2), // Colors.blue.shade700
+      attentionDays: 3,
+      urgentDays: 1,
+      sortOrder: 1,
+      keywords: 'laticinios e ovos leite queijo manteiga iogurte nata creme de leite ovo ovos',
+    ),
+    CategoryDefinition(
+      key: 'meat',
+      label: 'Carnes e peixes',
+      icon: Icons.restaurant,
+      color: Color(0xFFD32F2F), // Colors.red.shade700
+      attentionDays: 2,
+      urgentDays: 1,
+      sortOrder: 2,
+      keywords: 'carnes e peixes frango boi carne peixe suino linguica presunto pescados aves',
+    ),
+    CategoryDefinition(
+      key: 'bakery',
+      label: 'Pães e bolos',
+      icon: Icons.bakery_dining_outlined,
+      color: Color(0xFFF57F17), // Colors.amber.shade800
+      attentionDays: 2,
+      urgentDays: 1,
+      sortOrder: 3,
+      keywords: 'paes e bolos padaria pao bolo torrada bisnaga croissant sonho broa',
+    ),
+    CategoryDefinition(
+      key: 'produce',
+      label: 'Frutas e verduras',
+      icon: Icons.eco_outlined,
+      color: Color(0xFF388E3C), // Colors.green.shade700
+      attentionDays: 3,
+      urgentDays: 1,
+      sortOrder: 4,
+      keywords: 'frutas e verduras hortifruti legumes folhas maca banana tomate batata cebola alho cenoura alface',
+    ),
+    CategoryDefinition(
+      key: 'frozen',
+      label: 'Congelados',
+      icon: Icons.ac_unit_outlined,
+      color: Color(0xFF0097A7), // Colors.cyan.shade700
+      attentionDays: 14,
+      urgentDays: 3,
+      sortOrder: 5,
+      keywords: 'congelados pizza sorvete hamburguer batata frita prato pronto freezer',
+    ),
+    CategoryDefinition(
+      key: 'beverages',
+      label: 'Bebidas',
+      icon: Icons.local_cafe_outlined,
+      color: Color(0xFF00796B), // Colors.teal.shade700
+      attentionDays: 14,
+      urgentDays: 3,
+      sortOrder: 6,
+      keywords: 'bebidas suco cafe cha agua refrigerante cerveja vinho energetico drink',
+    ),
+    CategoryDefinition(
+      key: 'grains',
+      label: 'Grãos e massas',
+      icon: Icons.grain_outlined,
+      color: Color(0xFF6D4C41), // Colors.brown.shade600
+      attentionDays: 30,
+      urgentDays: 7,
+      sortOrder: 7,
+      keywords: 'graos e massas arroz feijao macarrao aveia trigo milho farinha lentilha grao de bico',
+    ),
+    CategoryDefinition(
+      key: 'canned',
+      label: 'Enlatados',
+      icon: Icons.inventory_2_outlined,
+      color: Color(0xFF455A64), // Colors.blueGrey.shade700
+      attentionDays: 30,
+      urgentDays: 7,
+      sortOrder: 8,
+      keywords: 'enlatados conservas atum sardinha milho ervilha molho palmito azeitona champignon',
+    ),
+    CategoryDefinition(
+      key: 'condiments',
+      label: 'Molhos e temperos',
+      icon: Icons.soup_kitchen_outlined,
+      color: Color(0xFFE64A19), // Colors.deepOrange.shade700
+      attentionDays: 30,
+      urgentDays: 7,
+      sortOrder: 9,
+      keywords: 'molhos e temperos condimentos sal pimenta azeite vinagre shoyu maionese ketchup mostarda oregano alho',
+    ),
+    CategoryDefinition(
+      key: 'snacks',
+      label: 'Biscoitos e doces',
+      icon: Icons.cookie_outlined,
+      color: Color(0xFF7B1FA2), // Colors.purple.shade700
+      attentionDays: 14,
+      urgentDays: 3,
+      sortOrder: 10,
+      keywords: 'biscoitos e doces bolacha salgadinho chocolate bombom bala cookies sobremesa guloseimas',
+    ),
+    CategoryDefinition(
+      key: 'hygiene',
+      label: 'Higiene e limpeza',
+      icon: Icons.clean_hands_outlined,
+      color: Color(0xFF00897B), // Colors.teal.shade700
+      attentionDays: 60,
+      urgentDays: 15,
+      sortOrder: 11,
+      keywords: 'higiene limpeza sabonete sabao pasta de dente shampoo condicionador desodorante papel higienico detergente amaciante desinfetante escova bucha absorvente algodao lavabo',
+    ),
+    defaultCategory,
+  ];
+
+  static CategoryDefinition get(String? key) {
+    if (key == null) return defaultCategory;
+    return all.firstWhere(
+      (cat) => cat.key.toLowerCase() == key.toLowerCase(),
+      orElse: () => defaultCategory,
+    );
+  }
+
+  static String labelFor(String? key) => get(key).label;
+
+  static IconData iconFor(String? key) => get(key).icon;
+
+  static Color colorFor(String? key) => get(key).color;
+
+  static String keywordsFor(String? key) => get(key).keywords;
+
+  /// Returns list of categories formatted for selection chips:
+  /// [{'key': 'dairy', 'label': 'Laticínios e ovos'}, ...]
+  static List<Map<String, String>> get selectionItems {
+    return all.map((cat) => {'key': cat.key, 'label': cat.label}).toList();
+  }
+
+  /// Returns list for pantry filters with 'all' prepended
+  static List<Map<String, String>> get filterItems {
+    return [
+      {'key': 'all', 'label': 'Todos'},
+      ...selectionItems,
+    ];
+  }
+}
