@@ -16,59 +16,57 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     Color bg;
     Color fg;
+    IconData icon;
 
     switch (urgency) {
       case ExpiryUrgency.ok:
         bg = AppTheme.statusOkBg;
         fg = AppTheme.statusOk;
+        icon = Icons.check_circle_rounded;
         break;
       case ExpiryUrgency.attention:
         bg = AppTheme.statusAttentionBg;
         fg = AppTheme.statusAttention;
+        icon = Icons.schedule_rounded;
         break;
       case ExpiryUrgency.urgent:
         bg = AppTheme.statusUrgentBg;
         fg = AppTheme.statusUrgent;
+        icon = Icons.warning_amber_rounded;
         break;
       case ExpiryUrgency.expired:
         bg = AppTheme.statusExpiredBg;
         fg = AppTheme.statusExpired;
+        icon = Icons.error_rounded;
         break;
       case ExpiryUrgency.noDate:
-        bg = Colors.grey.shade200;
+        bg = AppTheme.surfaceCardTinted;
         fg = AppTheme.textSecondary;
+        icon = Icons.event_busy_rounded;
         break;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: fg.withValues(alpha: 0.35), width: 1.0),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: fg,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
+          Icon(icon, size: 17, color: fg),
+          const SizedBox(width: 5),
           Flexible(
             child: Text(
               label,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
                 color: fg,
-                letterSpacing: 0.2,
               ),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),

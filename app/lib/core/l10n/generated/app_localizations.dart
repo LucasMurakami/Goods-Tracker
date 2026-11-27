@@ -945,6 +945,102 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Remover lote(s) selecionado(s)'**
   String get batchRemoveSelected;
+
+  /// No description provided for @homeUseFirstTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Use primeiro'**
+  String get homeUseFirstTitle;
+
+  /// No description provided for @homeUseFirstSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vencidos ou vencendo agora'**
+  String get homeUseFirstSubtitle;
+
+  /// No description provided for @homeRestTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Restante da despensa'**
+  String get homeRestTitle;
+
+  /// No description provided for @homeAllTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toda a despensa'**
+  String get homeAllTitle;
+
+  /// No description provided for @homeAllGood.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tudo em dia por aqui'**
+  String get homeAllGood;
+
+  /// No description provided for @homeWhereStored.
+  ///
+  /// In pt, this message translates to:
+  /// **'Onde está guardado'**
+  String get homeWhereStored;
+
+  /// No description provided for @homeSeeAlerts.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ver avisos'**
+  String get homeSeeAlerts;
+
+  /// No description provided for @chipCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Categoria'**
+  String get chipCategory;
+
+  /// No description provided for @chipViewList.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lista'**
+  String get chipViewList;
+
+  /// No description provided for @chipViewGrid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Grade'**
+  String get chipViewGrid;
+
+  /// No description provided for @chipSelect.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecionar'**
+  String get chipSelect;
+
+  /// No description provided for @chipClearCategory.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpar categoria'**
+  String get chipClearCategory;
+
+  /// No description provided for @homeNoResultsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum produto encontrado'**
+  String get homeNoResultsTitle;
+
+  /// No description provided for @homeNoResultsSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tente outra palavra ou limpe os filtros.'**
+  String get homeNoResultsSubtitle;
+
+  /// No description provided for @homeClearFilters.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpar filtros'**
+  String get homeClearFilters;
+
+  /// No description provided for @homeSelectedCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Nenhum selecionado} =1{1 selecionado} other{{count} selecionados}}'**
+  String homeSelectedCount(int count);
 }
 
 class _AppLocalizationsDelegate

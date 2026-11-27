@@ -512,4 +512,62 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get batchRemoveSelected => 'Remover lote(s) selecionado(s)';
+
+  @override
+  String get homeUseFirstTitle => 'Use primeiro';
+
+  @override
+  String get homeUseFirstSubtitle => 'Vencidos ou vencendo agora';
+
+  @override
+  String get homeRestTitle => 'Restante da despensa';
+
+  @override
+  String get homeAllTitle => 'Toda a despensa';
+
+  @override
+  String get homeAllGood => 'Tudo em dia por aqui';
+
+  @override
+  String get homeWhereStored => 'Onde está guardado';
+
+  @override
+  String get homeSeeAlerts => 'Ver avisos';
+
+  @override
+  String get chipCategory => 'Categoria';
+
+  @override
+  String get chipViewList => 'Lista';
+
+  @override
+  String get chipViewGrid => 'Grade';
+
+  @override
+  String get chipSelect => 'Selecionar';
+
+  @override
+  String get chipClearCategory => 'Limpar categoria';
+
+  @override
+  String get homeNoResultsTitle => 'Nenhum produto encontrado';
+
+  @override
+  String get homeNoResultsSubtitle =>
+      'Tente outra palavra ou limpe os filtros.';
+
+  @override
+  String get homeClearFilters => 'Limpar filtros';
+
+  @override
+  String homeSelectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selecionados',
+      one: '1 selecionado',
+      zero: 'Nenhum selecionado',
+    );
+    return '$_temp0';
+  }
 }

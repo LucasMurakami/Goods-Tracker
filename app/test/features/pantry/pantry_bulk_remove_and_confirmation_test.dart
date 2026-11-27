@@ -227,7 +227,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Now in selection mode with 1 selected
-      expect(find.text('1 selecionados'), findsWidgets);
+      expect(find.text('1 selecionado'), findsWidgets);
       expect(find.text('Selecionar todos'), findsOneWidget);
 
       // Tap "Selecionar todos"

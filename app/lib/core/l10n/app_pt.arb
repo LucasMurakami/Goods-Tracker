@@ -160,5 +160,22 @@
   "batchRemoveSelected": "Remover lote(s) selecionado(s)",
   "confirmDiscardTitle": "Descartar produto?",
   "confirmDiscardMessage": "Tem certeza de que deseja descartar este produto? Ele será movido para o histórico de descarte.",
-  "btnDiscard": "Sim, descartar"
+  "btnDiscard": "Sim, descartar",
+  "homeUseFirstTitle": "Use primeiro",
+  "homeUseFirstSubtitle": "Vencidos ou vencendo agora",
+  "homeRestTitle": "Restante da despensa",
+  "homeAllTitle": "Toda a despensa",
+  "homeAllGood": "Tudo em dia por aqui",
+  "homeWhereStored": "Onde está guardado",
+  "homeSeeAlerts": "Ver avisos",
+  "chipCategory": "Categoria",
+  "chipViewList": "Lista",
+  "chipViewGrid": "Grade",
+  "chipSelect": "Selecionar",
+  "chipClearCategory": "Limpar categoria",
+  "homeNoResultsTitle": "Nenhum produto encontrado",
+  "homeNoResultsSubtitle": "Tente outra palavra ou limpe os filtros.",
+  "homeClearFilters": "Limpar filtros",
+  "homeSelectedCount": "{count, plural, =0{Nenhum selecionado} =1{1 selecionado} other{{count} selecionados}}",
+  "@homeSelectedCount": {"placeholders": {"count": {"type": "int"}}}
 }

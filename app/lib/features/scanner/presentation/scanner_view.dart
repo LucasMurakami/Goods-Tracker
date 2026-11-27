@@ -1096,7 +1096,7 @@ class ScannerViewState extends State<ScannerView>
                 constraints: const BoxConstraints(maxWidth: 250),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppTheme.surfaceDock.withValues(alpha: 0.94),
+                  color: AppTheme.carbonBlack.withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isDetected ? AppTheme.accentCoral : const Color(0xFFF59E0B),
