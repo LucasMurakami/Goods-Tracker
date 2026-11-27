@@ -12,6 +12,7 @@ import 'package:dispensa_livre/features/add_product/presentation/step_product_in
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_screen.dart';
+import 'package:dispensa_livre/features/pantry/presentation/widgets/pantry_home_widgets.dart';
 
 void main() {
   group('Pantry Home Filters, Sections & Photos', () {
@@ -62,12 +63,12 @@ void main() {
 
       // Search and every storage location are visible without any toggle
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Geladeira'), findsOneWidget);
+      expect(find.descendant(of: find.byType(LocationTile), matching: find.text('Geladeira')), findsOneWidget);
       expect(find.text('Freezer'), findsOneWidget);
       expect(find.text('Arroz Integral'), findsOneWidget);
       expect(find.text('Queijo Minas'), findsOneWidget);
 
-      await tester.tap(find.text('Geladeira'));
+      await tester.tap(find.descendant(of: find.byType(LocationTile), matching: find.text('Geladeira')));
       await tester.pumpAndSettle();
 
       expect(find.text('Queijo Minas'), findsOneWidget);
@@ -156,8 +157,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Café Especial'), findsOneWidget);
-      expect(find.text('1 lote'), findsOneWidget);
-      expect(find.text('Total: 2 unidades • 250 g'), findsOneWidget);
+      expect(find.text('1 lote'), findsNothing); // no "lote" jargon for a single purchase
+      expect(find.text('2 unidades • 250 g'), findsOneWidget);
 
       // Verify ProductThumb size is 78
       final thumbFinder = find.byType(ProductThumb);

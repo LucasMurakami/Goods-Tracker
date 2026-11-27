@@ -268,11 +268,13 @@ class PantrySelectionModeNotifier extends Notifier<bool> {
 final pantrySelectionModeProvider =
     NotifierProvider<PantrySelectionModeNotifier, bool>(PantrySelectionModeNotifier.new);
 
-// Active alerts count for badge notification on the Avisos tab icon
+// Active alerts count for badge notification on the Avisos tab icon.
+// Uses the unfiltered stream: the badge must not change when the user
+// searches or filters the pantry list.
 final activeAlertsCountProvider = Provider<int>((ref) {
   final clock = ref.watch(clockProvider);
   final now = clock.now();
-  final itemsAsync = ref.watch(activePantryItemsProvider);
+  final itemsAsync = ref.watch(allActivePantryItemsStreamProvider);
   final items = itemsAsync.asData?.value ?? const [];
   int count = 0;
   for (final it in items) {

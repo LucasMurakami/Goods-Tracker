@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
 
+/// Multi-sensory feedback (constitution III: success is confirmed with
+/// visual + haptic + sound). Uses the platform's own click sound, so no audio
+/// dependency or bundled asset is needed, and it respects the phone's
+/// "touch sounds" setting.
 class FeedbackService {
   FeedbackService._();
 
-  /// Haptic feedback for successful operations
+  /// Haptic + sound for successful operations (saved, scanned).
   static Future<void> success() async {
     try {
       unawaited(HapticFeedback.mediumImpact().catchError((_) {}));
+      unawaited(SystemSound.play(SystemSoundType.click).catchError((_) {}));
     } catch (_) {}
   }
 

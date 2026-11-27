@@ -165,20 +165,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get actionFinished => 'Acabou';
 
   @override
-  String get actionDiscarded => 'Descartar';
+  String get actionDiscarded => 'Joguei fora';
 
   @override
   String get actionUndo => 'Desfazer';
-
-  @override
-  String get confirmDiscardTitle => 'Descartar produto?';
-
-  @override
-  String get confirmDiscardMessage =>
-      'Tem certeza de que deseja descartar este produto? Ele será movido para o histórico de descarte.';
-
-  @override
-  String get btnDiscard => 'Sim, descartar';
 
   @override
   String get scannerTorchOn => 'Ligar lanterna';
@@ -488,10 +478,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get batchRemoveAction => 'Remover lote';
+  String get batchRemoveAction => 'Remover';
 
   @override
-  String get batchRemoveSideBySide => 'Remover lote';
+  String get batchRemoveSideBySide => 'Remover compra';
 
   @override
   String get batchConfirmRemoveTitle => 'Remover lote da dispensa?';
@@ -504,14 +494,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get batchRemovedSuccess => 'Lote removido da dispensa';
 
   @override
-  String get batchRemovalSheetTitle => 'Remover lote(s) do produto';
+  String get batchRemovalSheetTitle => 'Remover compras';
 
   @override
   String get batchRemovalSheetSubtitle =>
-      'Selecione o(s) lote(s) que deseja remover da dispensa:';
+      'Marque as compras que saem da dispensa:';
 
   @override
   String get batchRemoveSelected => 'Remover lote(s) selecionado(s)';
+
+  @override
+  String get confirmDiscardTitle => 'Jogou fora este produto?';
+
+  @override
+  String get confirmDiscardMessage =>
+      'Ele sai da sua dispensa e fica anotado como desperdício. Você pode desfazer logo depois.';
+
+  @override
+  String get btnDiscard => 'Sim, joguei fora';
 
   @override
   String get homeUseFirstTitle => 'Use primeiro';
@@ -570,4 +570,420 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get countdownExpired => 'VENCEU';
+
+  @override
+  String get countdownToday => 'HOJE';
+
+  @override
+  String get countdownTomorrow => 'AMANHÃ';
+
+  @override
+  String countdownDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'dias',
+      one: 'dia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get countdownNoDate => 'SEM DATA';
+
+  @override
+  String unitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unidades',
+      one: '1 unidade',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String batchDatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count validades',
+      one: '1 validade',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String batchLabel(int index) {
+    return 'Compra $index';
+  }
+
+  @override
+  String batchSectionTitle(int count) {
+    return 'Validades diferentes ($count)';
+  }
+
+  @override
+  String get batchAddAnother => 'Adicionar compra';
+
+  @override
+  String get batchAddAnotherLong => 'Adicionar outra compra deste produto';
+
+  @override
+  String batchRemoveOneTitle(int index) {
+    return 'Remover a compra $index?';
+  }
+
+  @override
+  String batchRemoveOneMessage(String product, String quantity) {
+    return '$product: $quantity. Ela sai da sua dispensa, mas você pode desfazer logo depois.';
+  }
+
+  @override
+  String batchRemoveManyTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remover $count compras?',
+      one: 'Remover 1 compra?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String batchRemoveManyMessage(int count, String product) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count compras de \"$product\" saem da sua dispensa.',
+      one: '1 compra de \"$product\" sai da sua dispensa.',
+    );
+    return '$_temp0 Você pode desfazer logo depois.';
+  }
+
+  @override
+  String batchRemovedMany(int count, String product) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count compras de $product removidas',
+      one: '1 compra de $product removida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bulkRemoveButton(int count) {
+    return 'Remover ($count)';
+  }
+
+  @override
+  String get bulkHintTapItems => 'Toque nos produtos para marcar';
+
+  @override
+  String get bulkHintRemove => 'Remover da dispensa';
+
+  @override
+  String get bulkConfirmYesOne => 'Sim, remover';
+
+  @override
+  String get bulkConfirmYesMany => 'Sim, remover todos';
+
+  @override
+  String filteringWithin(String location) {
+    return 'Filtrando em: $location';
+  }
+
+  @override
+  String get allLocations => 'Todos os locais';
+
+  @override
+  String get loadError =>
+      'Não foi possível carregar a dispensa. Feche e abra o app de novo.';
+
+  @override
+  String get detailTitle => 'Produto';
+
+  @override
+  String get detailNotFound => 'Este produto não está mais na sua dispensa.';
+
+  @override
+  String get detailChangePhoto => 'Trocar foto';
+
+  @override
+  String get detailExpiryTitle => 'Validade';
+
+  @override
+  String get detailChange => 'Alterar';
+
+  @override
+  String get detailQuantityTitle => 'Quantos você tem';
+
+  @override
+  String get detailWhereStored => 'Onde está guardado';
+
+  @override
+  String get detailHowMuchLeft => 'Quanto sobrou';
+
+  @override
+  String detailOpenedOn(String date) {
+    return 'Aberto em $date';
+  }
+
+  @override
+  String get detailPricePaid => 'Preço pago';
+
+  @override
+  String get detailAddedOn => 'Cadastrado em';
+
+  @override
+  String get detailDeleteMistake => 'Cadastrei errado: apagar';
+
+  @override
+  String get detailActionsHint => 'O que aconteceu com este produto?';
+
+  @override
+  String get decreaseQuantity => 'Diminuir quantidade';
+
+  @override
+  String get increaseQuantity => 'Aumentar quantidade';
+
+  @override
+  String quantityUpdated(String quantity) {
+    return 'Quantidade: $quantity';
+  }
+
+  @override
+  String usedOneRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sobraram $count.',
+      one: 'Sobrou 1.',
+      zero: 'Acabou.',
+    );
+    return 'Pronto, usou 1. $_temp0';
+  }
+
+  @override
+  String finishedDone(String product) {
+    return '$product acabou e saiu da dispensa.';
+  }
+
+  @override
+  String discardedDone(String product) {
+    return '$product foi anotado como jogado fora.';
+  }
+
+  @override
+  String get fullnessFullDesc => 'Fechado ou quase intocado';
+
+  @override
+  String get fullnessMoreThanHalfDesc => 'Usado poucas vezes';
+
+  @override
+  String get fullnessHalfDesc => 'Sobrou metade';
+
+  @override
+  String get fullnessLessThanHalfDesc => 'Abaixo da metade';
+
+  @override
+  String get fullnessAlmostEmptyDesc => 'Só um pouquinho no fundo';
+
+  @override
+  String get btnClose => 'Fechar';
+
+  @override
+  String get datePickerDay => 'Dia';
+
+  @override
+  String get datePickerMonth => 'Mês';
+
+  @override
+  String get datePickerYear => 'Ano';
+
+  @override
+  String datePickerIncrease(String part) {
+    return 'Aumentar $part';
+  }
+
+  @override
+  String datePickerDecrease(String part) {
+    return 'Diminuir $part';
+  }
+
+  @override
+  String get datePickerChoose => 'Escolher a data';
+
+  @override
+  String get datePickerQuickTitle => 'Ou toque num atalho';
+
+  @override
+  String get datePresetWeek => '+7 dias';
+
+  @override
+  String get datePresetTwoWeeks => '+15 dias';
+
+  @override
+  String get datePresetMonth => '+1 mês';
+
+  @override
+  String get datePresetThreeMonths => '+3 meses';
+
+  @override
+  String get datePresetSixMonths => '+6 meses';
+
+  @override
+  String get datePresetYear => '+1 ano';
+
+  @override
+  String relativeExpired(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Venceu há $days dias',
+      one: 'Venceu ontem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get relativeToday => 'Vence hoje';
+
+  @override
+  String get relativeTomorrow => 'Vence amanhã';
+
+  @override
+  String relativeDays(int days) {
+    return 'Vence em $days dias';
+  }
+
+  @override
+  String relativeMonths(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'Vence em cerca de $months meses',
+      one: 'Vence em cerca de 1 mês',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String relativeYears(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'Vence em cerca de $years anos',
+      one: 'Vence em cerca de 1 ano',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get saveDate => 'Salvar data';
+
+  @override
+  String stepProgress(int step, int total) {
+    return 'Passo $step de $total';
+  }
+
+  @override
+  String get stepProductTitle => 'Qual é o produto?';
+
+  @override
+  String get stepProductSubtitle =>
+      'Digite o nome. A categoria é escolhida sozinha, mas você pode trocar.';
+
+  @override
+  String get stepProductHint => 'Digite o nome do produto para continuar';
+
+  @override
+  String get stepExpiryTitle => 'Quando vence?';
+
+  @override
+  String get stepExpirySubtitle =>
+      'Fotografe a data da embalagem ou escolha abaixo.';
+
+  @override
+  String get stepExpiryHint =>
+      'Escolha a data ou marque \"sem validade\" para continuar';
+
+  @override
+  String get stepExpiryUnclear =>
+      'Não temos certeza da data que a câmera leu. Confira abaixo e corrija se precisar.';
+
+  @override
+  String get stepExpiryScanned =>
+      'Data lida pela câmera. Confira se está certa.';
+
+  @override
+  String get stepDetailsTitle => 'Quantos e onde?';
+
+  @override
+  String get stepDetailsSubtitle =>
+      'Quantidade, onde vai guardar e, se quiser, o preço.';
+
+  @override
+  String get categorySuggested => 'Sugerida pelo nome';
+
+  @override
+  String get doneTitle => 'Pronto!';
+
+  @override
+  String doneMessage(String product) {
+    return '$product foi guardado na sua dispensa.';
+  }
+
+  @override
+  String get doneAddAnother => 'Adicionar outro produto';
+
+  @override
+  String get doneSameProduct => 'Mesmo produto, outra data';
+
+  @override
+  String get doneSummaryExpiry => 'Validade';
+
+  @override
+  String get doneSummaryQuantity => 'Quantidade';
+
+  @override
+  String get doneSummaryWhere => 'Onde';
+
+  @override
+  String get alertsTitle => 'Avisos';
+
+  @override
+  String get alertsGroupExpired => 'Já venceram';
+
+  @override
+  String get alertsGroupUrgent => 'Vencem hoje ou amanhã';
+
+  @override
+  String get alertsGroupAttention => 'Vencem em breve';
+
+  @override
+  String get alertsEmptyTitle => 'Nenhum aviso agora';
+
+  @override
+  String get alertsEmptyMessage =>
+      'Nada vencido nem perto de vencer. Muito bem!';
+
+  @override
+  String get alertsCountExpired => 'Vencidos';
+
+  @override
+  String get alertsCountUrgent => 'Urgentes';
+
+  @override
+  String get alertsCountAttention => 'Em breve';
+
+  @override
+  String get alertsCountTotal => 'Total';
+
+  @override
+  String get scannerTorchLabel => 'Lanterna';
 }

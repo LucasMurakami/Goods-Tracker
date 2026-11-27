@@ -197,14 +197,31 @@ class PantryRepository {
     );
   }
 
-  Future<void> undoStatus(int itemId, {int? previousQuantity}) async {
-    await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
-      PantryItemsCompanion(
-        status: const Value('active'),
-        closedAt: const Value(null),
-        quantity: previousQuantity != null ? Value(previousQuantity) : const Value.absent(),
-      ),
-    );
+  /// Restores an item after "Usei 1", "Acabou", "Joguei fora" or "Remover".
+  ///
+  /// Set [removeLastEvent] when undoing an action that recorded a consumption
+  /// event (used / finished / discarded), so the history does not count an
+  /// action the user took back.
+  Future<void> undoStatus(int itemId, {int? previousQuantity, bool removeLastEvent = false}) async {
+    await db.transaction(() async {
+      await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
+        PantryItemsCompanion(
+          status: const Value('active'),
+          closedAt: const Value(null),
+          quantity: previousQuantity != null ? Value(previousQuantity) : const Value.absent(),
+        ),
+      );
+      if (removeLastEvent) {
+        final last = await (db.select(db.consumptionEvents)
+              ..where((tbl) => tbl.pantryItemId.equals(itemId))
+              ..orderBy([(tbl) => OrderingTerm.desc(tbl.id)])
+              ..limit(1))
+            .getSingleOrNull();
+        if (last != null) {
+          await (db.delete(db.consumptionEvents)..where((tbl) => tbl.id.equals(last.id))).go();
+        }
+      }
+    });
   }
 
   Future<void> bulkUndoStatus(List<int> itemIds) async {

@@ -61,7 +61,6 @@ flutter:
   generate: true
 
   assets:
-    - assets/sounds/
     - assets/db/
     - assets/icons/
 

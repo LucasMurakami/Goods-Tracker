@@ -83,6 +83,7 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
   late TextEditingController _priceController;
   late TextEditingController _quantityLabelController;
   String _location = 'pantry';
+  bool _saving = false;
 
   PackagingUnit _selectedUnit = PackagingUnit.none;
   String? _selectedPreset;
@@ -180,6 +181,17 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
   }
 
   Future<void> _saveCurrentDraft({required bool addAnotherDate}) async {
+    // A second tap while saving (shaky hands) must not store the item twice.
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _doSave(addAnotherDate: addAnotherDate);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _doSave({required bool addAnotherDate}) async {
     final rawPrice = double.tryParse(_priceController.text.replaceAll(',', '.'));
     final priceCents = rawPrice != null ? (rawPrice * 100).round() : null;
 
@@ -251,8 +263,9 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
     final l10n = AppLocalizations.of(context);
 
     return StepScaffold(
-      title: 'Passo 3: Detalhes',
-      subtitle: 'Quantidade, embalagem, local e preço pago.',
+      title: l10n.stepDetailsTitle,
+      subtitle: l10n.stepDetailsSubtitle,
+      step: 3,
       fallbackRoute: '/add/expiry',
       onClose: () {
         ref.read(addProductControllerProvider.notifier).reset();
@@ -270,26 +283,27 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
         children: [
           BigButton(
             label: l10n.btnSave,
-            onPressed: () => _saveCurrentDraft(addAnotherDate: false),
+            icon: Icons.check_rounded,
+            onPressed: _saving ? null : () => _saveCurrentDraft(addAnotherDate: false),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(54),
               side: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               foregroundColor: AppTheme.carbonBlack,
             ),
-            icon: const Icon(Icons.playlist_add_rounded, size: 20),
+            icon: const Icon(Icons.playlist_add_rounded, size: 22),
             label: const Text(
               'Salvar e adicionar outra data',
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: FontWeight.w800,
               ),
             ),
-            onPressed: () => _saveCurrentDraft(addAnotherDate: true),
+            onPressed: _saving ? null : () => _saveCurrentDraft(addAnotherDate: true),
           ),
         ],
       ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:dispensa_livre/app/theme/app_theme.dart';
 
+/// Primary-action button: ≥ 56dp tall (constitution I), large bold label,
+/// readable in its disabled state too (dark grey text on light grey).
 class BigButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -19,17 +22,24 @@ class BigButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final textStyle = theme.textTheme.labelLarge?.copyWith(
+    final enabled = onPressed != null;
+    final accent = isDestructive ? AppTheme.statusExpired : theme.colorScheme.primary;
+    final Color fg = !enabled
+        ? AppTheme.textSecondary
+        : (isPrimary ? Colors.white : accent);
+
+    final textStyle = TextStyle(
+      fontFamily: AppTheme.fontFamily,
       fontSize: 20,
-      fontWeight: FontWeight.bold,
-      color: isPrimary ? Colors.white : (isDestructive ? Colors.red.shade900 : theme.colorScheme.primary),
+      fontWeight: FontWeight.w800,
+      color: fg,
     );
 
     final content = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 28, color: textStyle?.color),
+          Icon(icon, size: 26, color: fg),
           const SizedBox(width: 12),
         ],
         Flexible(
@@ -44,32 +54,31 @@ class BigButton extends StatelessWidget {
       ],
     );
 
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+
     if (isPrimary) {
       return ElevatedButton(
         style: ElevatedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 54),
-          backgroundColor: isDestructive ? const Color(0xFFE4002B) : theme.colorScheme.primary,
+          minimumSize: const Size(double.infinity, 58),
+          backgroundColor: accent,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          elevation: 0,
-        ),
-        onPressed: onPressed,
-        child: content,
-      );
-    } else {
-      return OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 54),
-          side: BorderSide(
-            color: isDestructive ? const Color(0xFFE4002B) : theme.colorScheme.primary,
-            width: 1.5,
-          ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          disabledBackgroundColor: AppTheme.surfaceCardTinted,
+          shape: shape,
           elevation: 0,
         ),
         onPressed: onPressed,
         child: content,
       );
     }
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 58),
+        side: BorderSide(color: enabled ? accent : AppTheme.borderHairline, width: 1.5),
+        shape: shape,
+        elevation: 0,
+      ),
+      onPressed: onPressed,
+      child: content,
+    );
   }
 }

@@ -43,6 +43,12 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
     }
   }
 
+  /// True while the category shown was picked automatically from the name.
+  bool _categoryWasGuessed = false;
+
+  /// True once the user chose a category by hand: stop guessing from then on.
+  bool _categoryChosenByUser = false;
+
   void _openCategorySheet(BuildContext context, String currentKey) {
     final l10n = AppLocalizations.of(context);
     CategorySelectionSheet.show(
@@ -52,9 +58,36 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
       title: l10n.categoryLabel,
       subtitle: 'Selecione a categoria para organizar sua despensa',
       onSelected: (key) {
+        setState(() {
+          _categoryChosenByUser = true;
+          _categoryWasGuessed = false;
+        });
         ref.read(addProductControllerProvider.notifier).setCategory(key);
       },
     );
+  }
+
+  /// Picks a category from the typed name ("Feijão" → grãos) so the user
+  /// rarely needs the category sheet. Never overrides a manual choice.
+  void _suggestCategory(String name) {
+    if (_categoryChosenByUser) return;
+    final guess = AppCategories.guessFromName(name);
+    final notifier = ref.read(addProductControllerProvider.notifier);
+    final current = ref.read(addProductControllerProvider).categoryKey;
+    if (guess != null && guess != current) {
+      notifier.setCategory(guess);
+      _categoryWasGuessed = true;
+    } else if (guess == null && _categoryWasGuessed) {
+      notifier.setCategory('other');
+      _categoryWasGuessed = false;
+    }
+  }
+
+  void _continueFromManual() {
+    final notifier = ref.read(addProductControllerProvider.notifier);
+    notifier.setName(_nameController.text);
+    notifier.setBrand(_brandController.text.trim().isEmpty ? null : _brandController.text.trim());
+    context.push('/add/expiry');
   }
 
   @override
@@ -83,6 +116,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
       return StepScaffold(
         title: 'Confirme o produto',
         subtitle: 'Verifique se os dados estão corretos.',
+        step: 1,
         fallbackRoute: '/add',
         onClose: _handleClose,
         primaryActionLabel: l10n.btnConfirm,
@@ -313,21 +347,16 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
     }
 
     // Manual input / Edit view
+    final canContinue = _nameController.text.trim().isNotEmpty;
     return StepScaffold(
-      title: 'Passo 1: Produto',
-      subtitle: 'Digite o nome e a categoria do produto.',
+      title: l10n.stepProductTitle,
+      subtitle: l10n.stepProductSubtitle,
+      step: 1,
       fallbackRoute: '/add',
       onClose: _handleClose,
-      onPrimaryAction: _nameController.text.trim().isEmpty
-          ? null
-          : () {
-              ref.read(addProductControllerProvider.notifier).setName(_nameController.text.trim());
-              ref.read(addProductControllerProvider.notifier).setBrand(
-                    _brandController.text.trim().isEmpty ? null : _brandController.text.trim(),
-                  );
-              context.push('/add/expiry');
-            },
+      onPrimaryAction: canContinue ? _continueFromManual : null,
       primaryActionLabel: l10n.btnContinue,
+      primaryActionHint: l10n.stepProductHint,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -421,6 +450,12 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _nameController,
+            autofocus: _nameController.text.isEmpty,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) {
+              if (_nameController.text.trim().isNotEmpty) _continueFromManual();
+            },
             style: const TextStyle(
               fontFamily: AppTheme.fontFamily,
               fontSize: 18,
@@ -446,7 +481,10 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
               ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (text) {
+              _suggestCategory(text);
+              setState(() {});
+            },
           ),
           const SizedBox(height: 18),
           Text(
@@ -462,6 +500,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _brandController,
+            textCapitalization: TextCapitalization.words,
             style: const TextStyle(
               fontFamily: AppTheme.fontFamily,
               fontSize: 16,
@@ -488,13 +527,31 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
-          const SizedBox(height: 22),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           CategorySelectorCard(
             categoryKey: draft.categoryKey,
             label: l10n.categoryLabel,
             onTap: () => _openCategorySheet(context, draft.categoryKey),
           ),
+          if (_categoryWasGuessed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, size: 18, color: AppTheme.textSecondary),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.categorySuggested,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -166,6 +166,83 @@ class AppCategories {
 
   static String keywordsFor(String? key) => get(key).keywords;
 
+  static const Set<String> _stopWords = {
+    'e', 'de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'em', 'para', 'tipo', 'a', 'o', 'un',
+  };
+
+  static const Map<String, String> _diacritics = {
+    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
+    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+    'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
+    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+    'ç': 'c', 'ñ': 'n',
+  };
+
+  /// Lower-cases and strips accents so "Feijão" matches the keyword "feijao".
+  static String normalize(String text) {
+    final lower = text.toLowerCase();
+    final buf = StringBuffer();
+    for (final ch in lower.split('')) {
+      buf.write(_diacritics[ch] ?? ch);
+    }
+    return buf.toString();
+  }
+
+  static List<String> _tokens(String text) => normalize(text)
+      .split(RegExp(r'[^a-z0-9]+'))
+      .where((t) => t.length >= 2 && !_stopWords.contains(t))
+      .toList();
+
+  static bool _tokenMatches(String token, String keyword) =>
+      token == keyword ||
+      token == '${keyword}s' ||
+      keyword == '${token}s' ||
+      token == '${keyword}es';
+
+  /// Suggests a category for a product typed by hand, so the user does not
+  /// have to pick one ("Feijão Carioca" → grains). Returns null when no
+  /// keyword matches. The first word weighs more because Brazilian product
+  /// names start with the noun ("Molho de Tomate", "Pão de Forma").
+  static String? guessFromName(String name) {
+    final tokens = _tokens(name);
+    if (tokens.isEmpty) return null;
+
+    String? bestKey;
+    double bestScore = 0;
+    for (final cat in all) {
+      if (cat.key == defaultCategory.key) continue;
+      final keywords = _tokens(cat.keywords);
+      double score = 0;
+      for (var i = 0; i < tokens.length; i++) {
+        if (keywords.any((k) => _tokenMatches(tokens[i], k))) {
+          score += i == 0 ? 1.5 : 1.0;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestKey = cat.key;
+      }
+    }
+    return bestKey;
+  }
+
+  /// Where products of a category are usually kept, used as the pre-selected
+  /// storage location in the add flow (the user can still change it).
+  static String defaultLocationFor(String? key) {
+    switch (key) {
+      case 'dairy':
+      case 'meat':
+        return 'fridge';
+      case 'frozen':
+        return 'freezer';
+      case 'hygiene':
+        return 'lavabo';
+      default:
+        return 'pantry';
+    }
+  }
+
   /// Returns list of categories formatted for selection chips:
   /// [{'key': 'dairy', 'label': 'Laticínios e ovos'}, ...]
   static List<Map<String, String>> get selectionItems {

@@ -149,22 +149,22 @@ void main() {
       // Verify PantryHealthArcGauge is removed and items show directly
       expect(find.byType(PantryHealthArcGauge), findsNothing);
       expect(find.text('Leite Integral'), findsOneWidget);
-      expect(find.text('2 lotes'), findsOneWidget);
-      expect(find.text('Total: 6 unidades • 1 L'), findsOneWidget);
+      expect(find.text('6 unidades • 1 L • 2 validades'), findsOneWidget);
+
 
       // Initially, individual batch sub-tiles are not expanded
-      expect(find.text('Lote 1'), findsNothing);
-      expect(find.text('Lote 2'), findsNothing);
+      expect(find.text('Compra 1'), findsNothing);
+      expect(find.text('Compra 2'), findsNothing);
 
       // Tap the grouped card to expand
       await tester.tap(find.text('Leite Integral'));
       await tester.pumpAndSettle();
 
       // Now the nested batch list is visible!
-      expect(find.text('Lote 1'), findsOneWidget);
-      expect(find.text('Lote 2'), findsOneWidget);
-      expect(find.text('Lotes com validades diferentes (2):'), findsOneWidget);
-      expect(find.text('Adicionar lote'), findsOneWidget);
+      expect(find.text('Compra 1'), findsOneWidget);
+      expect(find.text('Compra 2'), findsOneWidget);
+      expect(find.text('Validades diferentes (2)'), findsOneWidget);
+      expect(find.text('Adicionar compra'), findsOneWidget);
     });
 
     test('AddProductController resetForNewBatch and loadFromProduct preserve product info', () {

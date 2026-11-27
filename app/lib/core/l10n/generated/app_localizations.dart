@@ -325,7 +325,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionDiscarded.
   ///
   /// In pt, this message translates to:
-  /// **'Descartar'**
+  /// **'Joguei fora'**
   String get actionDiscarded;
 
   /// No description provided for @actionUndo.
@@ -333,24 +333,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Desfazer'**
   String get actionUndo;
-
-  /// No description provided for @confirmDiscardTitle.
-  ///
-  /// In pt, this message translates to:
-  /// **'Descartar produto?'**
-  String get confirmDiscardTitle;
-
-  /// No description provided for @confirmDiscardMessage.
-  ///
-  /// In pt, this message translates to:
-  /// **'Tem certeza de que deseja descartar este produto? Ele será movido para o histórico de descarte.'**
-  String get confirmDiscardMessage;
-
-  /// No description provided for @btnDiscard.
-  ///
-  /// In pt, this message translates to:
-  /// **'Sim, descartar'**
-  String get btnDiscard;
 
   /// No description provided for @scannerTorchOn.
   ///
@@ -901,13 +883,13 @@ abstract class AppLocalizations {
   /// No description provided for @batchRemoveAction.
   ///
   /// In pt, this message translates to:
-  /// **'Remover lote'**
+  /// **'Remover'**
   String get batchRemoveAction;
 
   /// No description provided for @batchRemoveSideBySide.
   ///
   /// In pt, this message translates to:
-  /// **'Remover lote'**
+  /// **'Remover compra'**
   String get batchRemoveSideBySide;
 
   /// No description provided for @batchConfirmRemoveTitle.
@@ -931,13 +913,13 @@ abstract class AppLocalizations {
   /// No description provided for @batchRemovalSheetTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Remover lote(s) do produto'**
+  /// **'Remover compras'**
   String get batchRemovalSheetTitle;
 
   /// No description provided for @batchRemovalSheetSubtitle.
   ///
   /// In pt, this message translates to:
-  /// **'Selecione o(s) lote(s) que deseja remover da dispensa:'**
+  /// **'Marque as compras que saem da dispensa:'**
   String get batchRemovalSheetSubtitle;
 
   /// No description provided for @batchRemoveSelected.
@@ -945,6 +927,24 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Remover lote(s) selecionado(s)'**
   String get batchRemoveSelected;
+
+  /// No description provided for @confirmDiscardTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Jogou fora este produto?'**
+  String get confirmDiscardTitle;
+
+  /// No description provided for @confirmDiscardMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ele sai da sua dispensa e fica anotado como desperdício. Você pode desfazer logo depois.'**
+  String get confirmDiscardMessage;
+
+  /// No description provided for @btnDiscard.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, joguei fora'**
+  String get btnDiscard;
 
   /// No description provided for @homeUseFirstTitle.
   ///
@@ -1041,6 +1041,600 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'{count, plural, =0{Nenhum selecionado} =1{1 selecionado} other{{count} selecionados}}'**
   String homeSelectedCount(int count);
+
+  /// No description provided for @countdownExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'VENCEU'**
+  String get countdownExpired;
+
+  /// No description provided for @countdownToday.
+  ///
+  /// In pt, this message translates to:
+  /// **'HOJE'**
+  String get countdownToday;
+
+  /// No description provided for @countdownTomorrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'AMANHÃ'**
+  String get countdownTomorrow;
+
+  /// No description provided for @countdownDays.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{dia} other{dias}}'**
+  String countdownDays(int count);
+
+  /// No description provided for @countdownNoDate.
+  ///
+  /// In pt, this message translates to:
+  /// **'SEM DATA'**
+  String get countdownNoDate;
+
+  /// No description provided for @unitCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 unidade} other{{count} unidades}}'**
+  String unitCount(int count);
+
+  /// No description provided for @batchDatesCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 validade} other{{count} validades}}'**
+  String batchDatesCount(int count);
+
+  /// No description provided for @batchLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Compra {index}'**
+  String batchLabel(int index);
+
+  /// No description provided for @batchSectionTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Validades diferentes ({count})'**
+  String batchSectionTitle(int count);
+
+  /// No description provided for @batchAddAnother.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar compra'**
+  String get batchAddAnother;
+
+  /// No description provided for @batchAddAnotherLong.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar outra compra deste produto'**
+  String get batchAddAnotherLong;
+
+  /// No description provided for @batchRemoveOneTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover a compra {index}?'**
+  String batchRemoveOneTitle(int index);
+
+  /// No description provided for @batchRemoveOneMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'{product}: {quantity}. Ela sai da sua dispensa, mas você pode desfazer logo depois.'**
+  String batchRemoveOneMessage(String product, String quantity);
+
+  /// No description provided for @batchRemoveManyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{Remover 1 compra?} other{Remover {count} compras?}}'**
+  String batchRemoveManyTitle(int count);
+
+  /// No description provided for @batchRemoveManyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 compra de \"{product}\" sai da sua dispensa.} other{{count} compras de \"{product}\" saem da sua dispensa.}} Você pode desfazer logo depois.'**
+  String batchRemoveManyMessage(int count, String product);
+
+  /// No description provided for @batchRemovedMany.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 compra de {product} removida} other{{count} compras de {product} removidas}}'**
+  String batchRemovedMany(int count, String product);
+
+  /// No description provided for @bulkRemoveButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover ({count})'**
+  String bulkRemoveButton(int count);
+
+  /// No description provided for @bulkHintTapItems.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toque nos produtos para marcar'**
+  String get bulkHintTapItems;
+
+  /// No description provided for @bulkHintRemove.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover da dispensa'**
+  String get bulkHintRemove;
+
+  /// No description provided for @bulkConfirmYesOne.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, remover'**
+  String get bulkConfirmYesOne;
+
+  /// No description provided for @bulkConfirmYesMany.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sim, remover todos'**
+  String get bulkConfirmYesMany;
+
+  /// No description provided for @filteringWithin.
+  ///
+  /// In pt, this message translates to:
+  /// **'Filtrando em: {location}'**
+  String filteringWithin(String location);
+
+  /// No description provided for @allLocations.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todos os locais'**
+  String get allLocations;
+
+  /// No description provided for @loadError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível carregar a dispensa. Feche e abra o app de novo.'**
+  String get loadError;
+
+  /// No description provided for @detailTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Produto'**
+  String get detailTitle;
+
+  /// No description provided for @detailNotFound.
+  ///
+  /// In pt, this message translates to:
+  /// **'Este produto não está mais na sua dispensa.'**
+  String get detailNotFound;
+
+  /// No description provided for @detailChangePhoto.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trocar foto'**
+  String get detailChangePhoto;
+
+  /// No description provided for @detailExpiryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Validade'**
+  String get detailExpiryTitle;
+
+  /// No description provided for @detailChange.
+  ///
+  /// In pt, this message translates to:
+  /// **'Alterar'**
+  String get detailChange;
+
+  /// No description provided for @detailQuantityTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quantos você tem'**
+  String get detailQuantityTitle;
+
+  /// No description provided for @detailWhereStored.
+  ///
+  /// In pt, this message translates to:
+  /// **'Onde está guardado'**
+  String get detailWhereStored;
+
+  /// No description provided for @detailHowMuchLeft.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quanto sobrou'**
+  String get detailHowMuchLeft;
+
+  /// No description provided for @detailOpenedOn.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aberto em {date}'**
+  String detailOpenedOn(String date);
+
+  /// No description provided for @detailPricePaid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Preço pago'**
+  String get detailPricePaid;
+
+  /// No description provided for @detailAddedOn.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cadastrado em'**
+  String get detailAddedOn;
+
+  /// No description provided for @detailDeleteMistake.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cadastrei errado: apagar'**
+  String get detailDeleteMistake;
+
+  /// No description provided for @detailActionsHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'O que aconteceu com este produto?'**
+  String get detailActionsHint;
+
+  /// No description provided for @decreaseQuantity.
+  ///
+  /// In pt, this message translates to:
+  /// **'Diminuir quantidade'**
+  String get decreaseQuantity;
+
+  /// No description provided for @increaseQuantity.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aumentar quantidade'**
+  String get increaseQuantity;
+
+  /// No description provided for @quantityUpdated.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quantidade: {quantity}'**
+  String quantityUpdated(String quantity);
+
+  /// No description provided for @usedOneRemaining.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pronto, usou 1. {count, plural, =0{Acabou.} =1{Sobrou 1.} other{Sobraram {count}.}}'**
+  String usedOneRemaining(int count);
+
+  /// No description provided for @finishedDone.
+  ///
+  /// In pt, this message translates to:
+  /// **'{product} acabou e saiu da dispensa.'**
+  String finishedDone(String product);
+
+  /// No description provided for @discardedDone.
+  ///
+  /// In pt, this message translates to:
+  /// **'{product} foi anotado como jogado fora.'**
+  String discardedDone(String product);
+
+  /// No description provided for @fullnessFullDesc.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechado ou quase intocado'**
+  String get fullnessFullDesc;
+
+  /// No description provided for @fullnessMoreThanHalfDesc.
+  ///
+  /// In pt, this message translates to:
+  /// **'Usado poucas vezes'**
+  String get fullnessMoreThanHalfDesc;
+
+  /// No description provided for @fullnessHalfDesc.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sobrou metade'**
+  String get fullnessHalfDesc;
+
+  /// No description provided for @fullnessLessThanHalfDesc.
+  ///
+  /// In pt, this message translates to:
+  /// **'Abaixo da metade'**
+  String get fullnessLessThanHalfDesc;
+
+  /// No description provided for @fullnessAlmostEmptyDesc.
+  ///
+  /// In pt, this message translates to:
+  /// **'Só um pouquinho no fundo'**
+  String get fullnessAlmostEmptyDesc;
+
+  /// No description provided for @btnClose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechar'**
+  String get btnClose;
+
+  /// No description provided for @datePickerDay.
+  ///
+  /// In pt, this message translates to:
+  /// **'Dia'**
+  String get datePickerDay;
+
+  /// No description provided for @datePickerMonth.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mês'**
+  String get datePickerMonth;
+
+  /// No description provided for @datePickerYear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ano'**
+  String get datePickerYear;
+
+  /// No description provided for @datePickerIncrease.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aumentar {part}'**
+  String datePickerIncrease(String part);
+
+  /// No description provided for @datePickerDecrease.
+  ///
+  /// In pt, this message translates to:
+  /// **'Diminuir {part}'**
+  String datePickerDecrease(String part);
+
+  /// No description provided for @datePickerChoose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher a data'**
+  String get datePickerChoose;
+
+  /// No description provided for @datePickerQuickTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ou toque num atalho'**
+  String get datePickerQuickTitle;
+
+  /// No description provided for @datePresetWeek.
+  ///
+  /// In pt, this message translates to:
+  /// **'+7 dias'**
+  String get datePresetWeek;
+
+  /// No description provided for @datePresetTwoWeeks.
+  ///
+  /// In pt, this message translates to:
+  /// **'+15 dias'**
+  String get datePresetTwoWeeks;
+
+  /// No description provided for @datePresetMonth.
+  ///
+  /// In pt, this message translates to:
+  /// **'+1 mês'**
+  String get datePresetMonth;
+
+  /// No description provided for @datePresetThreeMonths.
+  ///
+  /// In pt, this message translates to:
+  /// **'+3 meses'**
+  String get datePresetThreeMonths;
+
+  /// No description provided for @datePresetSixMonths.
+  ///
+  /// In pt, this message translates to:
+  /// **'+6 meses'**
+  String get datePresetSixMonths;
+
+  /// No description provided for @datePresetYear.
+  ///
+  /// In pt, this message translates to:
+  /// **'+1 ano'**
+  String get datePresetYear;
+
+  /// No description provided for @relativeExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'{days, plural, =1{Venceu ontem} other{Venceu há {days} dias}}'**
+  String relativeExpired(int days);
+
+  /// No description provided for @relativeToday.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vence hoje'**
+  String get relativeToday;
+
+  /// No description provided for @relativeTomorrow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vence amanhã'**
+  String get relativeTomorrow;
+
+  /// No description provided for @relativeDays.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vence em {days} dias'**
+  String relativeDays(int days);
+
+  /// No description provided for @relativeMonths.
+  ///
+  /// In pt, this message translates to:
+  /// **'{months, plural, =1{Vence em cerca de 1 mês} other{Vence em cerca de {months} meses}}'**
+  String relativeMonths(int months);
+
+  /// No description provided for @relativeYears.
+  ///
+  /// In pt, this message translates to:
+  /// **'{years, plural, =1{Vence em cerca de 1 ano} other{Vence em cerca de {years} anos}}'**
+  String relativeYears(int years);
+
+  /// No description provided for @saveDate.
+  ///
+  /// In pt, this message translates to:
+  /// **'Salvar data'**
+  String get saveDate;
+
+  /// No description provided for @stepProgress.
+  ///
+  /// In pt, this message translates to:
+  /// **'Passo {step} de {total}'**
+  String stepProgress(int step, int total);
+
+  /// No description provided for @stepProductTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Qual é o produto?'**
+  String get stepProductTitle;
+
+  /// No description provided for @stepProductSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Digite o nome. A categoria é escolhida sozinha, mas você pode trocar.'**
+  String get stepProductSubtitle;
+
+  /// No description provided for @stepProductHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Digite o nome do produto para continuar'**
+  String get stepProductHint;
+
+  /// No description provided for @stepExpiryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quando vence?'**
+  String get stepExpiryTitle;
+
+  /// No description provided for @stepExpirySubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotografe a data da embalagem ou escolha abaixo.'**
+  String get stepExpirySubtitle;
+
+  /// No description provided for @stepExpiryHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolha a data ou marque \"sem validade\" para continuar'**
+  String get stepExpiryHint;
+
+  /// No description provided for @stepExpiryUnclear.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não temos certeza da data que a câmera leu. Confira abaixo e corrija se precisar.'**
+  String get stepExpiryUnclear;
+
+  /// No description provided for @stepExpiryScanned.
+  ///
+  /// In pt, this message translates to:
+  /// **'Data lida pela câmera. Confira se está certa.'**
+  String get stepExpiryScanned;
+
+  /// No description provided for @stepDetailsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quantos e onde?'**
+  String get stepDetailsTitle;
+
+  /// No description provided for @stepDetailsSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quantidade, onde vai guardar e, se quiser, o preço.'**
+  String get stepDetailsSubtitle;
+
+  /// No description provided for @categorySuggested.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sugerida pelo nome'**
+  String get categorySuggested;
+
+  /// No description provided for @doneTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pronto!'**
+  String get doneTitle;
+
+  /// No description provided for @doneMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'{product} foi guardado na sua dispensa.'**
+  String doneMessage(String product);
+
+  /// No description provided for @doneAddAnother.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar outro produto'**
+  String get doneAddAnother;
+
+  /// No description provided for @doneSameProduct.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mesmo produto, outra data'**
+  String get doneSameProduct;
+
+  /// No description provided for @doneSummaryExpiry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Validade'**
+  String get doneSummaryExpiry;
+
+  /// No description provided for @doneSummaryQuantity.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quantidade'**
+  String get doneSummaryQuantity;
+
+  /// No description provided for @doneSummaryWhere.
+  ///
+  /// In pt, this message translates to:
+  /// **'Onde'**
+  String get doneSummaryWhere;
+
+  /// No description provided for @alertsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avisos'**
+  String get alertsTitle;
+
+  /// No description provided for @alertsGroupExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Já venceram'**
+  String get alertsGroupExpired;
+
+  /// No description provided for @alertsGroupUrgent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vencem hoje ou amanhã'**
+  String get alertsGroupUrgent;
+
+  /// No description provided for @alertsGroupAttention.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vencem em breve'**
+  String get alertsGroupAttention;
+
+  /// No description provided for @alertsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum aviso agora'**
+  String get alertsEmptyTitle;
+
+  /// No description provided for @alertsEmptyMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nada vencido nem perto de vencer. Muito bem!'**
+  String get alertsEmptyMessage;
+
+  /// No description provided for @alertsCountExpired.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vencidos'**
+  String get alertsCountExpired;
+
+  /// No description provided for @alertsCountUrgent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Urgentes'**
+  String get alertsCountUrgent;
+
+  /// No description provided for @alertsCountAttention.
+  ///
+  /// In pt, this message translates to:
+  /// **'Em breve'**
+  String get alertsCountAttention;
+
+  /// No description provided for @alertsCountTotal.
+  ///
+  /// In pt, this message translates to:
+  /// **'Total'**
+  String get alertsCountTotal;
+
+  /// No description provided for @scannerTorchLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lanterna'**
+  String get scannerTorchLabel;
 }
 
 class _AppLocalizationsDelegate
