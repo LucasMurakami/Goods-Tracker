@@ -1,11 +1,11 @@
 {
-    "name": "dispensa_livre",
-    "short_name": "dispensa_livre",
+    "name": "Dispensa Livre",
+    "short_name": "Dispensa",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#FFFFFF",
-    "description": "A new Flutter project.",
+    "theme_color": "#D9261C",
+    "description": "Organizador de despensa acessível para idosos.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
