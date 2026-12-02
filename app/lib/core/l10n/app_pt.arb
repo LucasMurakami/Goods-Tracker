@@ -340,5 +340,19 @@
   "settingsPeriodAfternoon": "Tarde",
   "settingsPeriodEvening": "Noite",
   "unitCommonSizes": "Tamanhos comuns ({unit}):",
-  "@unitCommonSizes": {"placeholders": {"unit": {"type": "String"}}}
+  "@unitCommonSizes": {"placeholders": {"unit": {"type": "String"}}},
+  "reminderChannelName": "Lembretes de Validade",
+  "@reminderChannelName": {"description": "Android notification channel name for the daily expiry reminders"},
+  "reminderChannelDescription": "Avisos diários sobre produtos perto de vencer",
+  "reminderDigestTitle": "Aviso de validade",
+  "@reminderDigestTitle": {"description": "Title of the daily expiry reminder notification"},
+  "reminderDigestOneToday": "1 produto vence hoje:",
+  "reminderDigestThisWeek": "{count, plural, =1{1 produto vence esta semana:} other{{count} produtos vencem esta semana:}}",
+  "@reminderDigestThisWeek": {"placeholders": {"count": {"type": "int"}}},
+  "reminderDigestBody": "{prefix} {names}.",
+  "@reminderDigestBody": {"description": "Reminder body: prefix (e.g. '2 produtos vencem esta semana:') then the product names", "placeholders": {"prefix": {"type": "String"}, "names": {"type": "String"}}},
+  "reminderDigestBodyWithMore": "{prefix} {names} e mais {remainder}.",
+  "@reminderDigestBodyWithMore": {"description": "Reminder body when more products expire than are named", "placeholders": {"prefix": {"type": "String"}, "names": {"type": "String"}, "remainder": {"type": "int"}}},
+  "reminderCheckInBody": "Abra o Dispensa Livre para conferir a validade dos seus produtos.",
+  "@reminderCheckInBody": {"description": "Gentle check-in notification sent after the last precomputed daily reminder"}
 }

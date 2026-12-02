@@ -1,24 +1,48 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/features/alerts/domain/digest_builder.dart';
 
 class ReminderScheduler {
   final FlutterLocalNotificationsPlugin notificationsPlugin;
+  final AppLocalizations _l10n;
+  final bool _platformSupported;
 
-  ReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
-      : notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin();
+  /// [supported] defaults to [platformSupportsReminders]; tests may force it.
+  ReminderScheduler({
+    FlutterLocalNotificationsPlugin? plugin,
+    AppLocalizations? l10n,
+    bool? supported,
+  })  : notificationsPlugin = plugin ?? FlutterLocalNotificationsPlugin(),
+        _l10n = l10n ?? defaultNotificationLocalizations(),
+        _platformSupported = supported ?? platformSupportsReminders;
+
+  /// Scheduled reminders are only wired up for Android: the plugin can't
+  /// schedule on web (`zonedSchedule` throws UnsupportedError) and throws
+  /// ArgumentError on any other platform without its own init settings.
+  static bool get platformSupportsReminders =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static const String channelId = 'dispensa_digest';
-  static const String channelName = 'Lembretes de Validade';
-  static const String channelDescription = 'Avisos diários sobre produtos perto de vencer';
 
-  bool _initialized = false;
+  /// Digest for day offset N uses id [_firstDigestId] + N (offsets 0..14).
+  static const int _firstDigestId = 100;
+  static const int _checkInId = 115;
 
-  Future<void> initialize({void Function(String? payload)? onNotificationTap}) async {
-    if (_initialized) return;
+  Future<bool>? _initialization;
+
+  /// Initializes time zones and the plugin once. Returns false (and never
+  /// throws) when reminders can't be scheduled on this platform.
+  Future<bool> initialize({void Function(String? payload)? onNotificationTap}) {
+    return _initialization ??= _initialize(onNotificationTap);
+  }
+
+  Future<bool> _initialize(void Function(String? payload)? onNotificationTap) async {
+    if (!_platformSupported) return false;
 
     tz_data.initializeTimeZones();
     try {
@@ -35,61 +59,72 @@ class ReminderScheduler {
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initSettings = InitializationSettings(android: androidSettings);
 
-    await notificationsPlugin.initialize(
-      settings: initSettings,
-      onDidReceiveNotificationResponse: (response) {
-        onNotificationTap?.call(response.payload);
-      },
-    );
-
-    _initialized = true;
+    try {
+      await notificationsPlugin.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          onNotificationTap?.call(response.payload);
+        },
+      );
+    } catch (e) {
+      debugPrint('ReminderScheduler: notifications unavailable: $e');
+      return false;
+    }
+    return true;
   }
 
-  /// Precomputes and schedules the next 14 days of daily digests (AC6.2 / §9)
+  /// Precomputes and schedules the next 14 days of daily digests (AC6.2 / §9),
+  /// plus today's when its reminder time is still ahead of [startingFrom].
   Future<void> scheduleNext14Days({
     required List<DigestItem> items,
     TimeOfDay reminderTime = const TimeOfDay(hour: 9, minute: 0),
     DateTime? startingFrom,
   }) async {
-    final now = startingFrom ?? DateTime.now();
+    if (!await initialize()) return;
 
-    // Cancel previously scheduled digests (IDs 101 to 116)
-    for (var id = 101; id <= 116; id++) {
+    final now = startingFrom ?? DateTime.now();
+    final nowTz = tz.TZDateTime.from(now, tz.local);
+
+    // Cancel previously scheduled digests and the check-in
+    for (var id = _firstDigestId; id <= _checkInId; id++) {
       await notificationsPlugin.cancel(id: id);
     }
 
-    const notificationDetails = NotificationDetails(
+    final notificationDetails = NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
-        channelName,
-        channelDescription: channelDescription,
+        _l10n.reminderChannelName,
+        channelDescription: _l10n.reminderChannelDescription,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),
     );
 
-    // Schedule next 14 days
-    for (var dayOffset = 1; dayOffset <= 14; dayOffset++) {
-      final targetDate = now.add(Duration(days: dayOffset));
-      final digest = DigestBuilder.buildDigest(
-        targetDate: targetDate,
-        items: items,
-      );
-
-      // Only schedule when there are items to report (avoids fatigue)
-      if (digest != null) {
-        final scheduledDateTime = tz.TZDateTime(
+    tz.TZDateTime reminderOn(DateTime day) => tz.TZDateTime(
           tz.local,
-          targetDate.year,
-          targetDate.month,
-          targetDate.day,
+          day.year,
+          day.month,
+          day.day,
           reminderTime.hour,
           reminderTime.minute,
         );
 
-        if (scheduledDateTime.isAfter(tz.TZDateTime.now(tz.local))) {
+    // Schedule today (if still ahead) and the next 14 days
+    for (var dayOffset = 0; dayOffset <= 14; dayOffset++) {
+      final targetDate = now.add(Duration(days: dayOffset));
+      final digest = DigestBuilder.buildDigest(
+        targetDate: targetDate,
+        items: items,
+        l10n: _l10n,
+      );
+
+      // Only schedule when there are items to report (avoids fatigue)
+      if (digest != null) {
+        final scheduledDateTime = reminderOn(targetDate);
+
+        if (scheduledDateTime.isAfter(nowTz)) {
           await notificationsPlugin.zonedSchedule(
-            id: 100 + dayOffset,
+            id: _firstDigestId + dayOffset,
             title: digest.title,
             body: digest.body,
             scheduledDate: scheduledDateTime,
@@ -102,21 +137,13 @@ class ReminderScheduler {
     }
 
     // Day 15 gentle check-in fallback
-    final day15 = now.add(const Duration(days: 15));
-    final scheduledDay15 = tz.TZDateTime(
-      tz.local,
-      day15.year,
-      day15.month,
-      day15.day,
-      reminderTime.hour,
-      reminderTime.minute,
-    );
+    final scheduledDay15 = reminderOn(now.add(const Duration(days: 15)));
 
-    if (scheduledDay15.isAfter(tz.TZDateTime.now(tz.local))) {
+    if (scheduledDay15.isAfter(nowTz)) {
       await notificationsPlugin.zonedSchedule(
-        id: 115,
-        title: 'Dispensa Livre',
-        body: 'Abra o Dispensa Livre para conferir a validade dos seus produtos.',
+        id: _checkInId,
+        title: _l10n.appTitle,
+        body: _l10n.reminderCheckInBody,
         scheduledDate: scheduledDay15,
         notificationDetails: notificationDetails,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

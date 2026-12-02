@@ -1,3 +1,7 @@
+import 'dart:ui' show Locale;
+
+import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
+
 class DigestItem {
   final String name;
   final DateTime? expirationDate;
@@ -23,10 +27,15 @@ class DigestBuilder {
 
   /// Builds the daily notification digest for a specific day.
   /// Only alerts for items expiring within 7 days or already expired / expiring today.
+  ///
+  /// Texts come from [l10n]; defaults to the app's only locale (pt) since
+  /// notifications are built outside the widget tree.
   static DigestNotificationContent? buildDigest({
     required DateTime targetDate,
     required List<DigestItem> items,
+    AppLocalizations? l10n,
   }) {
+    final texts = l10n ?? defaultNotificationLocalizations();
     final startOfTargetDay = DateTime(targetDate.year, targetDate.month, targetDate.day);
     final in7Days = startOfTargetDay.add(const Duration(days: 7));
 
@@ -61,24 +70,26 @@ class DigestBuilder {
 
     final String prefix;
     if (urgentToday.length == totalCount && totalCount == 1) {
-      prefix = '1 produto vence hoje:';
-    } else if (totalCount == 1) {
-      prefix = '1 produto vence esta semana:';
+      prefix = texts.reminderDigestOneToday;
     } else {
-      prefix = '$totalCount produtos vencem esta semana:';
+      prefix = texts.reminderDigestThisWeek(totalCount);
     }
 
     final String body;
     if (totalCount > maxShown) {
       final remainder = totalCount - maxShown;
-      body = '$prefix $namesJoined e mais $remainder.';
+      body = texts.reminderDigestBodyWithMore(prefix, namesJoined, remainder);
     } else {
-      body = '$prefix $namesJoined.';
+      body = texts.reminderDigestBody(prefix, namesJoined);
     }
 
     return DigestNotificationContent(
-      title: 'Aviso de validade',
+      title: texts.reminderDigestTitle,
       body: body,
     );
   }
 }
+
+/// Localizations for texts shown outside the widget tree (notifications).
+AppLocalizations defaultNotificationLocalizations() =>
+    lookupAppLocalizations(const Locale('pt'));

@@ -1821,6 +1821,54 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Tamanhos comuns ({unit}):'**
   String unitCommonSizes(String unit);
+
+  /// Android notification channel name for the daily expiry reminders
+  ///
+  /// In pt, this message translates to:
+  /// **'Lembretes de Validade'**
+  String get reminderChannelName;
+
+  /// No description provided for @reminderChannelDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avisos diários sobre produtos perto de vencer'**
+  String get reminderChannelDescription;
+
+  /// Title of the daily expiry reminder notification
+  ///
+  /// In pt, this message translates to:
+  /// **'Aviso de validade'**
+  String get reminderDigestTitle;
+
+  /// No description provided for @reminderDigestOneToday.
+  ///
+  /// In pt, this message translates to:
+  /// **'1 produto vence hoje:'**
+  String get reminderDigestOneToday;
+
+  /// No description provided for @reminderDigestThisWeek.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 produto vence esta semana:} other{{count} produtos vencem esta semana:}}'**
+  String reminderDigestThisWeek(int count);
+
+  /// Reminder body: prefix (e.g. '2 produtos vencem esta semana:') then the product names
+  ///
+  /// In pt, this message translates to:
+  /// **'{prefix} {names}.'**
+  String reminderDigestBody(String prefix, String names);
+
+  /// Reminder body when more products expire than are named
+  ///
+  /// In pt, this message translates to:
+  /// **'{prefix} {names} e mais {remainder}.'**
+  String reminderDigestBodyWithMore(String prefix, String names, int remainder);
+
+  /// Gentle check-in notification sent after the last precomputed daily reminder
+  ///
+  /// In pt, this message translates to:
+  /// **'Abra o Dispensa Livre para conferir a validade dos seus produtos.'**
+  String get reminderCheckInBody;
 }
 
 class _AppLocalizationsDelegate

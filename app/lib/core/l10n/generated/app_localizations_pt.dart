@@ -1086,4 +1086,46 @@ class AppLocalizationsPt extends AppLocalizations {
   String unitCommonSizes(String unit) {
     return 'Tamanhos comuns ($unit):';
   }
+
+  @override
+  String get reminderChannelName => 'Lembretes de Validade';
+
+  @override
+  String get reminderChannelDescription =>
+      'Avisos diários sobre produtos perto de vencer';
+
+  @override
+  String get reminderDigestTitle => 'Aviso de validade';
+
+  @override
+  String get reminderDigestOneToday => '1 produto vence hoje:';
+
+  @override
+  String reminderDigestThisWeek(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count produtos vencem esta semana:',
+      one: '1 produto vence esta semana:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reminderDigestBody(String prefix, String names) {
+    return '$prefix $names.';
+  }
+
+  @override
+  String reminderDigestBodyWithMore(
+    String prefix,
+    String names,
+    int remainder,
+  ) {
+    return '$prefix $names e mais $remainder.';
+  }
+
+  @override
+  String get reminderCheckInBody =>
+      'Abra o Dispensa Livre para conferir a validade dos seus produtos.';
 }
