@@ -14,7 +14,7 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final pantryRepositoryProvider = Provider<PantryRepository>((ref) {
   final db = ref.watch(databaseProvider);
-  return PantryRepository(db);
+  return PantryRepository(db, clock: ref.watch(clockProvider));
 });
 
 // Location filter: 'all' | 'pantry' | 'fridge' | 'freezer' | 'lavabo'

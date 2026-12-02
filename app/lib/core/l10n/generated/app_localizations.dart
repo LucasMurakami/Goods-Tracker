@@ -1635,6 +1635,192 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Lanterna'**
   String get scannerTorchLabel;
+
+  /// No description provided for @navPantryShort.
+  ///
+  /// In pt, this message translates to:
+  /// **'Dispensa'**
+  String get navPantryShort;
+
+  /// No description provided for @productPhotoOptional.
+  ///
+  /// In pt, this message translates to:
+  /// **'Foto do produto (opcional)'**
+  String get productPhotoOptional;
+
+  /// No description provided for @photoTakeWithCamera.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tirar foto com a câmera'**
+  String get photoTakeWithCamera;
+
+  /// No description provided for @photoChooseFromGallery.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher da galeria'**
+  String get photoChooseFromGallery;
+
+  /// No description provided for @photoRemove.
+  ///
+  /// In pt, this message translates to:
+  /// **'Remover foto'**
+  String get photoRemove;
+
+  /// No description provided for @productPhotoChange.
+  ///
+  /// In pt, this message translates to:
+  /// **'Trocar foto do produto'**
+  String get productPhotoChange;
+
+  /// No description provided for @productPhotoAdd.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar foto do produto (opcional)'**
+  String get productPhotoAdd;
+
+  /// No description provided for @productPhotoAdded.
+  ///
+  /// In pt, this message translates to:
+  /// **'Foto adicionada'**
+  String get productPhotoAdded;
+
+  /// No description provided for @productConfirmTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confirme o produto'**
+  String get productConfirmTitle;
+
+  /// No description provided for @productConfirmSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Verifique se os dados estão corretos.'**
+  String get productConfirmSubtitle;
+
+  /// No description provided for @productNameHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex: Arroz Branco 1kg'**
+  String get productNameHint;
+
+  /// No description provided for @productBrandHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex: Camil, Tio João, Nestlé'**
+  String get productBrandHint;
+
+  /// No description provided for @categorySheetSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecione a categoria para organizar sua despensa'**
+  String get categorySheetSubtitle;
+
+  /// No description provided for @categoryShowAllSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mostrar todos os produtos'**
+  String get categoryShowAllSubtitle;
+
+  /// No description provided for @unitNone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum'**
+  String get unitNone;
+
+  /// No description provided for @unitMl.
+  ///
+  /// In pt, this message translates to:
+  /// **'ML'**
+  String get unitMl;
+
+  /// No description provided for @unitLiter.
+  ///
+  /// In pt, this message translates to:
+  /// **'Litro'**
+  String get unitLiter;
+
+  /// No description provided for @unitGrams.
+  ///
+  /// In pt, this message translates to:
+  /// **'Gramas'**
+  String get unitGrams;
+
+  /// No description provided for @unitKilograms.
+  ///
+  /// In pt, this message translates to:
+  /// **'Quilogramas'**
+  String get unitKilograms;
+
+  /// No description provided for @unitOther.
+  ///
+  /// In pt, this message translates to:
+  /// **'Outros (inserir valor)'**
+  String get unitOther;
+
+  /// No description provided for @quantityLabelHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ex: 330 ml, 6 latas, 1 pacote...'**
+  String get quantityLabelHint;
+
+  /// No description provided for @scannerOcrNoText.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.'**
+  String get scannerOcrNoText;
+
+  /// Snackbar after still-photo OCR found text but no date
+  ///
+  /// In pt, this message translates to:
+  /// **'Texto lido: \"{text}\". Tente afastar um pouco para melhor foco ou digite manualmente.'**
+  String scannerOcrReadText(String text);
+
+  /// No description provided for @settingsPermissionTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lembretes de Validade'**
+  String get settingsPermissionTitle;
+
+  /// No description provided for @settingsPermissionMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para que o Dispensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.'**
+  String get settingsPermissionMessage;
+
+  /// No description provided for @settingsPermissionLater.
+  ///
+  /// In pt, this message translates to:
+  /// **'Agora não'**
+  String get settingsPermissionLater;
+
+  /// No description provided for @settingsPermissionAllow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Permitir avisos'**
+  String get settingsPermissionAllow;
+
+  /// No description provided for @settingsPeriodMorning.
+  ///
+  /// In pt, this message translates to:
+  /// **'Manhã'**
+  String get settingsPeriodMorning;
+
+  /// No description provided for @settingsPeriodAfternoon.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tarde'**
+  String get settingsPeriodAfternoon;
+
+  /// No description provided for @settingsPeriodEvening.
+  ///
+  /// In pt, this message translates to:
+  /// **'Noite'**
+  String get settingsPeriodEvening;
+
+  /// No description provided for @unitCommonSizes.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tamanhos comuns ({unit}):'**
+  String unitCommonSizes(String unit);
 }
 
 class _AppLocalizationsDelegate

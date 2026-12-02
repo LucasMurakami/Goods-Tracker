@@ -14,58 +14,59 @@ enum PackagingUnit {
   ml, // ML
   l, // Litro
   g, // Gramas
-  kg, // Kilogramas
+  kg, // Quilogramas
   other, // Outros (inserir valor)
 }
 
 class _UnitDefinition {
   final PackagingUnit unit;
-  final String label;
   final IconData icon;
   final List<String> presets;
 
   const _UnitDefinition({
     required this.unit,
-    required this.label,
     required this.icon,
     this.presets = const [],
   });
+
+  String label(AppLocalizations l10n) => switch (unit) {
+        PackagingUnit.none => l10n.unitNone,
+        PackagingUnit.ml => l10n.unitMl,
+        PackagingUnit.l => l10n.unitLiter,
+        PackagingUnit.g => l10n.unitGrams,
+        PackagingUnit.kg => l10n.unitKilograms,
+        PackagingUnit.other => l10n.unitOther,
+      };
 }
 
 const List<_UnitDefinition> _units = [
   _UnitDefinition(
     unit: PackagingUnit.none,
-    label: 'Nenhum',
     icon: Icons.remove_circle_outline,
     presets: [],
   ),
   _UnitDefinition(
     unit: PackagingUnit.ml,
-    label: 'ML',
     icon: Icons.local_drink_outlined,
     presets: ['150 ml', '200 ml', '250 ml', '350 ml', '500 ml', '600 ml', '750 ml', '900 ml'],
   ),
   _UnitDefinition(
     unit: PackagingUnit.l,
-    label: 'Litro',
     icon: Icons.water_drop_outlined,
     presets: ['1 L', '1,5 L', '2 L', '3 L', '5 L'],
   ),
   _UnitDefinition(
     unit: PackagingUnit.g,
-    label: 'Gramas',
     icon: Icons.scale_outlined,
     presets: ['50 g', '100 g', '150 g', '200 g', '250 g', '400 g', '500 g', '800 g'],
   ),
   _UnitDefinition(
     unit: PackagingUnit.kg,
-    label: 'Kilogramas',
     icon: Icons.fitness_center_outlined,
     presets: ['1 kg', '2 kg', '5 kg', '10 kg'],
   ),
   _UnitDefinition(
     unit: PackagingUnit.other,
-    label: 'Outros (inserir valor)',
     icon: Icons.edit_note_rounded,
     presets: [],
   ),
@@ -501,7 +502,7 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
                         color: isSelected ? Colors.white : AppTheme.textSecondary,
                       ),
                       label: Text(
-                        unitDef.label,
+                        unitDef.label(AppLocalizations.of(context)),
                         style: TextStyle(
                           fontFamily: AppTheme.fontFamily,
                           fontSize: 13,
@@ -647,7 +648,7 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
               color: AppTheme.carbonBlack,
             ),
             decoration: InputDecoration(
-              hintText: 'Ex: 330 ml, 6 latas, 1 pacote...',
+              hintText: AppLocalizations.of(context).quantityLabelHint,
               hintStyle: const TextStyle(color: AppTheme.textMuted),
               filled: true,
               fillColor: AppTheme.surfaceCard,
@@ -692,7 +693,7 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
           runSpacing: 4,
           children: [
             Text(
-              'Tamanhos comuns (${def.label}):',
+              AppLocalizations.of(context).unitCommonSizes(def.label(AppLocalizations.of(context))),
               style: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 14,

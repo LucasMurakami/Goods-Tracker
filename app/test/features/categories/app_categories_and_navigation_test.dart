@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,10 +58,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/first',
         routes: [
-          GoRoute(path: '/first', builder: (_, __) => const Scaffold(body: Text('First Page'))),
+          GoRoute(path: '/first', builder: (_, _) => const Scaffold(body: Text('First Page'))),
           GoRoute(
             path: '/second',
-            builder: (_, __) => const Scaffold(
+            builder: (_, _) => const Scaffold(
               appBar: PreferredSize(
                 preferredSize: Size.fromHeight(56),
                 child: AppBackButton(),
@@ -71,12 +73,18 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('First Page'), findsOneWidget);
 
-      router.push('/second');
+      unawaited(router.push('/second'));
       await tester.pumpAndSettle();
 
       expect(find.text('Second Page'), findsOneWidget);
@@ -92,10 +100,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/orphan',
         routes: [
-          GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('Home Page'))),
+          GoRoute(path: '/home', builder: (_, _) => const Scaffold(body: Text('Home Page'))),
           GoRoute(
             path: '/orphan',
-            builder: (_, __) => const Scaffold(
+            builder: (_, _) => const Scaffold(
               appBar: PreferredSize(
                 preferredSize: Size.fromHeight(56),
                 child: AppBackButton(fallbackRoute: '/home'),
@@ -107,7 +115,13 @@ void main() {
       );
       addTearDown(router.dispose);
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Orphan Page'), findsOneWidget);
@@ -124,8 +138,8 @@ void main() {
       final router = GoRouter(
         initialLocation: '/add/info',
         routes: [
-          GoRoute(path: '/pantry', builder: (_, __) => const Scaffold(body: Text('Pantry Screen'))),
-          GoRoute(path: '/add/info', builder: (_, __) => const StepProductInfoScreen()),
+          GoRoute(path: '/pantry', builder: (_, _) => const Scaffold(body: Text('Pantry Screen'))),
+          GoRoute(path: '/add/info', builder: (_, _) => const StepProductInfoScreen()),
         ],
       );
       addTearDown(router.dispose);
@@ -270,10 +284,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: const MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const StepProductInfoScreen(),
+            home: StepProductInfoScreen(),
           ),
         ),
       );

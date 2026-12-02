@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
+import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 
 /// Marketplace-style bottom navigation (inspired by iFood): a flat white bar
 /// with a hairline top edge, labeled icons, the active tab in brand red, and a
@@ -26,6 +27,7 @@ class FloatingDockNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: AppTheme.surfaceDock,
@@ -44,7 +46,7 @@ class FloatingDockNavBar extends StatelessWidget {
                 child: _NavItem(
                   icon: Icons.home_outlined,
                   selectedIcon: Icons.home_rounded,
-                  label: 'Dispensa',
+                  label: l10n.navPantryShort,
                   isSelected: selectedIndex == 0,
                   onTap: () => _select(0),
                 ),
@@ -54,7 +56,7 @@ class FloatingDockNavBar extends StatelessWidget {
                 child: _NavItem(
                   icon: Icons.notifications_none_rounded,
                   selectedIcon: Icons.notifications_rounded,
-                  label: 'Avisos',
+                  label: l10n.navAlerts,
                   isSelected: selectedIndex == 2,
                   badgeCount: alertsCount,
                   onTap: () => _select(2),
@@ -146,10 +148,11 @@ class _AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = AppLocalizations.of(context).navAdd;
     return Semantics(
       button: true,
       selected: isSelected,
-      label: 'Adicionar',
+      label: label,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -169,11 +172,11 @@ class _AddButton extends StatelessWidget {
               child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 24),
             ),
             const SizedBox(height: 4),
-            const FittedBox(
+            FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                'Adicionar',
-                style: TextStyle(
+                label,
+                style: const TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 14,
                   fontWeight: FontWeight.w800,

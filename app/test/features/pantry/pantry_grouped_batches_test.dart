@@ -12,7 +12,6 @@ import 'package:dispensa_livre/features/add_product/presentation/step_details_sc
 import 'package:dispensa_livre/features/add_product/presentation/step_done_screen.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
-import 'package:dispensa_livre/core/widgets/pantry_health_arc_gauge.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_screen.dart';
 
 void main() {
@@ -146,8 +145,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Verify PantryHealthArcGauge is removed and items show directly
-      expect(find.byType(PantryHealthArcGauge), findsNothing);
+      // Items show directly
       expect(find.text('Leite Integral'), findsOneWidget);
       expect(find.text('6 unidades • 1 L • 2 validades'), findsOneWidget);
 
@@ -209,9 +207,9 @@ void main() {
       final router = GoRouter(
         initialLocation: '/add/expiry',
         routes: [
-          GoRoute(path: '/add', builder: (_, __) => const Scaffold(body: Text('Add Scanner Screen'))),
-          GoRoute(path: '/add/info', builder: (_, __) => const Scaffold(body: Text('Product Info Screen'))),
-          GoRoute(path: '/add/expiry', builder: (_, __) => const StepExpiryScreen()),
+          GoRoute(path: '/add', builder: (_, _) => const Scaffold(body: Text('Add Scanner Screen'))),
+          GoRoute(path: '/add/info', builder: (_, _) => const Scaffold(body: Text('Product Info Screen'))),
+          GoRoute(path: '/add/expiry', builder: (_, _) => const StepExpiryScreen()),
         ],
       );
       addTearDown(router.dispose);
@@ -250,10 +248,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/add/info',
         routes: [
-          GoRoute(path: '/add/info', builder: (_, __) => const StepProductInfoScreen()),
-          GoRoute(path: '/add/expiry', builder: (_, __) => const StepExpiryScreen()),
-          GoRoute(path: '/add/details', builder: (_, __) => const StepDetailsScreen()),
-          GoRoute(path: '/add/done', builder: (_, __) => const StepDoneScreen()),
+          GoRoute(path: '/add/info', builder: (_, _) => const StepProductInfoScreen()),
+          GoRoute(path: '/add/expiry', builder: (_, _) => const StepExpiryScreen()),
+          GoRoute(path: '/add/details', builder: (_, _) => const StepDetailsScreen()),
+          GoRoute(path: '/add/done', builder: (_, _) => const StepDoneScreen()),
         ],
       );
       addTearDown(router.dispose);

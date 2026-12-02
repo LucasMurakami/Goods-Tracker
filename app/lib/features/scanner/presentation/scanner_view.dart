@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -136,7 +137,7 @@ class ScannerViewState extends State<ScannerView>
 
   void _transitionTo(CameraFlowState nextState) {
     if (_flowState == nextState) return;
-    debugPrint('CameraFlowState transition: $_flowState -> $nextState');
+    _debugLog('CameraFlowState transition: $_flowState -> $nextState');
     final oldState = _flowState;
 
     // State Exit Handlers
@@ -297,7 +298,7 @@ class ScannerViewState extends State<ScannerView>
         await old.dispose();
       }
     } catch (e) {
-      debugPrint('Suppressed camera release error: $e');
+      _debugLog('Suppressed camera release error: $e');
     }
   }
 
@@ -349,7 +350,7 @@ class ScannerViewState extends State<ScannerView>
       await controller.startImageStream(_processCameraImage);
       _transitionTo(CameraFlowState.scanning);
     } catch (e) {
-      debugPrint('Camera initialization error: $e');
+      _debugLog('Camera initialization error: $e');
       if (mounted) {
         _transitionTo(CameraFlowState.error);
       }
@@ -441,7 +442,7 @@ class ScannerViewState extends State<ScannerView>
         }
 
         if (parseResult.date != null) {
-          debugPrint('Live OCR found date: ${parseResult.date} (conf: ${parseResult.hasHighConfidence}) from: "$raw"');
+          _debugLog('Live OCR found date: ${parseResult.date} (conf: ${parseResult.hasHighConfidence}) from: "$raw"');
           await _handleExpiryCandidate(parseResult.date!, parseResult.hasHighConfidence);
         }
       }
@@ -563,10 +564,10 @@ class ScannerViewState extends State<ScannerView>
       final inputImage = InputImage.fromFilePath(photo.path);
       final recognizedText = await _textRecognizer!.processImage(inputImage);
       final raw = recognizedText.text.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
-      debugPrint('Still photo OCR raw: "$raw"');
+      _debugLog('Still photo OCR raw: "$raw"');
 
       final result = ExpiryDateParser.parse(recognizedText.text);
-      debugPrint('Still photo OCR parsed date: ${result.date}');
+      _debugLog('Still photo OCR parsed date: ${result.date}');
 
       if (result.date != null) {
         _transitionTo(CameraFlowState.detected);
@@ -587,9 +588,8 @@ class ScannerViewState extends State<ScannerView>
           setState(() {
             _liveOcrPreview = raw.isNotEmpty ? raw : null;
           });
-          final message = raw.isEmpty
-              ? 'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.'
-              : 'Texto lido: "$raw". Tente afastar um pouco para melhor foco ou digite manualmente.';
+          final l10n = AppLocalizations.of(context);
+          final message = raw.isEmpty ? l10n.scannerOcrNoText : l10n.scannerOcrReadText(raw);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -610,7 +610,7 @@ class ScannerViewState extends State<ScannerView>
         }
       }
     } catch (e) {
-      debugPrint('Error in _captureStillPhotoForOcr: $e');
+      _debugLog('Error in _captureStillPhotoForOcr: $e');
       if (mounted &&
           _controller != null &&
           _controller!.value.isInitialized &&
@@ -640,7 +640,7 @@ class ScannerViewState extends State<ScannerView>
           old?.stopImageStream().catchError((_) {});
         }
         old?.dispose().catchError((e) {
-          debugPrint('Suppressed camera dispose error: $e');
+          _debugLog('Suppressed camera dispose error: $e');
         });
       } catch (_) {}
     }
@@ -1438,4 +1438,10 @@ class _ViewfinderCornersPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ViewfinderCornersPainter oldDelegate) => color != oldDelegate.color;
+}
+
+/// Camera / OCR tracing is chatty (every state change, raw OCR text), so it
+/// is kept out of release builds.
+void _debugLog(String message) {
+  if (kDebugMode) debugPrint(message);
 }

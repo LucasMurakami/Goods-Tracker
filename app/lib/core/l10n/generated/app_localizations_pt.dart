@@ -986,4 +986,104 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scannerTorchLabel => 'Lanterna';
+
+  @override
+  String get navPantryShort => 'Dispensa';
+
+  @override
+  String get productPhotoOptional => 'Foto do produto (opcional)';
+
+  @override
+  String get photoTakeWithCamera => 'Tirar foto com a câmera';
+
+  @override
+  String get photoChooseFromGallery => 'Escolher da galeria';
+
+  @override
+  String get photoRemove => 'Remover foto';
+
+  @override
+  String get productPhotoChange => 'Trocar foto do produto';
+
+  @override
+  String get productPhotoAdd => 'Adicionar foto do produto (opcional)';
+
+  @override
+  String get productPhotoAdded => 'Foto adicionada';
+
+  @override
+  String get productConfirmTitle => 'Confirme o produto';
+
+  @override
+  String get productConfirmSubtitle => 'Verifique se os dados estão corretos.';
+
+  @override
+  String get productNameHint => 'Ex: Arroz Branco 1kg';
+
+  @override
+  String get productBrandHint => 'Ex: Camil, Tio João, Nestlé';
+
+  @override
+  String get categorySheetSubtitle =>
+      'Selecione a categoria para organizar sua despensa';
+
+  @override
+  String get categoryShowAllSubtitle => 'Mostrar todos os produtos';
+
+  @override
+  String get unitNone => 'Nenhum';
+
+  @override
+  String get unitMl => 'ML';
+
+  @override
+  String get unitLiter => 'Litro';
+
+  @override
+  String get unitGrams => 'Gramas';
+
+  @override
+  String get unitKilograms => 'Quilogramas';
+
+  @override
+  String get unitOther => 'Outros (inserir valor)';
+
+  @override
+  String get quantityLabelHint => 'Ex: 330 ml, 6 latas, 1 pacote...';
+
+  @override
+  String get scannerOcrNoText =>
+      'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.';
+
+  @override
+  String scannerOcrReadText(String text) {
+    return 'Texto lido: \"$text\". Tente afastar um pouco para melhor foco ou digite manualmente.';
+  }
+
+  @override
+  String get settingsPermissionTitle => 'Lembretes de Validade';
+
+  @override
+  String get settingsPermissionMessage =>
+      'Para que o Dispensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.';
+
+  @override
+  String get settingsPermissionLater => 'Agora não';
+
+  @override
+  String get settingsPermissionAllow => 'Permitir avisos';
+
+  @override
+  String get settingsPeriodMorning => 'Manhã';
+
+  @override
+  String get settingsPeriodAfternoon => 'Tarde';
+
+  @override
+  String get settingsPeriodEvening => 'Noite';
+
+  @override
+  String unitCommonSizes(String unit) {
+    return 'Tamanhos comuns ($unit):';
+  }
 }

@@ -759,6 +759,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         return _BatchRemovalBottomSheet(
           group: group,
           l10n: l10n,
+          now: ref.read(clockProvider).now(),
           onConfirmRemove: (ids) => Navigator.pop(bottomSheetContext, ids),
         );
       },
@@ -865,7 +866,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final isFullySelected = batchIds.isNotEmpty && batchIds.every(_selectedItemIds.contains);
     final isPartiallySelected = !isFullySelected && batchIds.any(_selectedItemIds.contains);
 
-    final metaStyle = const TextStyle(
+    const metaStyle = TextStyle(
       fontFamily: AppTheme.fontFamily,
       fontSize: 16,
       fontWeight: FontWeight.w600,
@@ -1225,21 +1226,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       categoryKey: group.product.categoryKey,
     );
 
-    String statusLabel;
-    if (nearestExpiry == null) {
-      statusLabel = l10n.statusNoDate;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: nearestExpiry);
-      if (days < 0) {
-        statusLabel = l10n.statusExpiredDaysAgo(-days);
-      } else if (days == 0) {
-        statusLabel = l10n.statusExpiresToday;
-      } else if (days == 1) {
-        statusLabel = l10n.statusExpiresTomorrow;
-      } else {
-        statusLabel = l10n.statusExpiresInDays(days);
-      }
-    }
+    final statusLabel = ExpiryText.status(l10n, now, nearestExpiry);
 
     final batchIds = group.batches.map((b) => b.item.id).toSet();
     final isGroupFullySelected = batchIds.isNotEmpty && batchIds.every(_selectedItemIds.contains);
@@ -1412,107 +1399,136 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     AppLocalizations l10n,
   ) {
     final theme = Theme.of(context);
+    var closing = false;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      // Rebuilt from the live provider so a purchase removed from inside the
+      // sheet disappears from it; once a single purchase is left the product
+      // is no longer a group and the sheet closes itself.
+      builder: (ctx) => Consumer(
+        builder: (ctx, ref, _) {
+          final groups = ref.watch(groupedActivePantryItemsProvider).asData?.value;
+          final current = groups == null
+              ? group
+              : groups.where((g) => g.product.id == group.product.id).firstOrNull;
+          if (current == null || !current.isGroup) {
+            if (!closing) {
+              closing = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) Navigator.pop(ctx);
+              });
+            }
+            return const SizedBox.shrink();
+          }
+          return _buildGroupBatchesSheetBody(ctx, current, now, l10n, theme);
+        },
+      ),
+    );
+  }
+
+  Widget _buildGroupBatchesSheetBody(
+    BuildContext ctx,
+    GroupedPantryItem group,
+    DateTime now,
+    AppLocalizations l10n,
+    ThemeData theme,
+  ) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                ProductThumb(
+                  imageUrl: group.product.imageUrl,
+                  photoPath: group.product.photoPath,
+                  categoryKey: group.product.categoryKey,
+                  size: 56,
+                  borderRadius: 12,
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ProductThumb(
-                      imageUrl: group.product.imageUrl,
-                      photoPath: group.product.photoPath,
-                      categoryKey: group.product.categoryKey,
-                      size: 56,
-                      borderRadius: 12,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            group.product.name,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (group.product.brand != null && group.product.brand!.isNotEmpty)
-                            Text(
-                              group.product.brand!,
-                              style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
-                            ),
-                          Text(
-                            '${_formatGroupQuantity(group, l10n)} • ${l10n.batchDatesCount(group.batchCount)}',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.primary),
-                          ),
-                        ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.product.name,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 28),
-                      tooltip: l10n.btnClose,
-                      style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.batchSectionTitle(group.batchCount),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
-                ),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: group.batches.length,
-                    itemBuilder: (context, idx) {
-                      final batch = group.batches[idx];
-                      return _buildBatchTile(batch, idx + 1, now, l10n);
-                    },
+                      if (group.product.brand != null && group.product.brand!.isNotEmpty)
+                        Text(
+                          group.product.brand!,
+                          style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+                        ),
+                      Text(
+                        '${_formatGroupQuantity(group, l10n)} • ${l10n.batchDatesCount(group.batchCount)}',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.primary),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                BigButton(
-                  label: l10n.batchAddAnotherLong,
-                  icon: Icons.add_to_photos_rounded,
-                  isPrimary: false,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ref.read(addProductControllerProvider.notifier).loadFromProduct(group.product);
-                    context.push('/add/expiry');
-                  },
+                IconButton(
+                  icon: const Icon(Icons.close, size: 28),
+                  tooltip: l10n.btnClose,
+                  style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                  onPressed: () => Navigator.pop(ctx),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 16),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Text(
+              l10n.batchSectionTitle(group.batchCount),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: group.batches.length,
+                itemBuilder: (context, idx) {
+                  final batch = group.batches[idx];
+                  return _buildBatchTile(batch, idx + 1, now, l10n);
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            BigButton(
+              label: l10n.batchAddAnotherLong,
+              icon: Icons.add_to_photos_rounded,
+              isPrimary: false,
+              onPressed: () {
+                Navigator.pop(ctx);
+                ref.read(addProductControllerProvider.notifier).loadFromProduct(group.product);
+                context.push('/add/expiry');
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1571,11 +1587,13 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
 class _BatchRemovalBottomSheet extends StatefulWidget {
   final GroupedPantryItem group;
   final AppLocalizations l10n;
+  final DateTime now;
   final void Function(List<int> selectedIds) onConfirmRemove;
 
   const _BatchRemovalBottomSheet({
     required this.group,
     required this.l10n,
+    required this.now,
     required this.onConfirmRemove,
   });
 
@@ -1609,7 +1627,7 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = widget.l10n;
-    final now = DateTime.now();
+    final now = widget.now;
     final allSelected = widget.group.batches.isNotEmpty &&
         _selectedIds.length == widget.group.batches.length;
 

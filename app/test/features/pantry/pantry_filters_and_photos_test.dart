@@ -170,6 +170,8 @@ void main() {
     testWidgets('FloatingDockNavBar renders badge count when alertsCount > 0', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             bottomNavigationBar: FloatingDockNavBar(
               selectedIndex: 0,

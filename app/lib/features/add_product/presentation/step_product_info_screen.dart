@@ -56,7 +56,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
       selectedCategoryKey: currentKey,
       includeAllOption: false,
       title: l10n.categoryLabel,
-      subtitle: 'Selecione a categoria para organizar sua despensa',
+      subtitle: l10n.categorySheetSubtitle,
       onSelected: (key) {
         setState(() {
           _categoryChosenByUser = true;
@@ -114,8 +114,8 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
     if (!_isEditing && draft.name.trim().isNotEmpty) {
       // Confirmation view (AC2.5 & AC7.2)
       return StepScaffold(
-        title: 'Confirme o produto',
-        subtitle: 'Verifique se os dados estão corretos.',
+        title: AppLocalizations.of(context).productConfirmTitle,
+        subtitle: AppLocalizations.of(context).productConfirmSubtitle,
         step: 1,
         fallbackRoute: '/add',
         onClose: _handleClose,
@@ -326,7 +326,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
                 size: 18,
               ),
               label: Text(
-                draft.photoPath != null ? 'Trocar foto do produto' : 'Adicionar foto do produto (opcional)',
+                draft.photoPath != null ? AppLocalizations.of(context).productPhotoChange : AppLocalizations.of(context).productPhotoAdd,
                 style: const TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 14,
@@ -403,7 +403,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        draft.photoPath != null ? 'Foto adicionada' : 'Foto do produto (opcional)',
+                        draft.photoPath != null ? AppLocalizations.of(context).productPhotoAdded : AppLocalizations.of(context).productPhotoOptional,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
                           fontSize: 13,
@@ -463,7 +463,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
               color: AppTheme.carbonBlack,
             ),
             decoration: InputDecoration(
-              hintText: 'Ex: Arroz Branco 1kg',
+              hintText: AppLocalizations.of(context).productNameHint,
               hintStyle: const TextStyle(color: AppTheme.textMuted, fontWeight: FontWeight.normal),
               filled: true,
               fillColor: AppTheme.surfaceCard,
@@ -508,7 +508,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
               color: AppTheme.carbonBlack,
             ),
             decoration: InputDecoration(
-              hintText: 'Ex: Camil, Tio João, Nestlé',
+              hintText: AppLocalizations.of(context).productBrandHint,
               hintStyle: const TextStyle(color: AppTheme.textMuted, fontWeight: FontWeight.normal),
               filled: true,
               fillColor: AppTheme.surfaceCard,

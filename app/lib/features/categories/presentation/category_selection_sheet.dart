@@ -243,7 +243,7 @@ class CategorySelectionSheet extends StatelessWidget {
                               ),
                             ),
                             subtitle: key == 'all'
-                                ? const Text('Mostrar todos os produtos')
+                                ? Text(AppLocalizations.of(context).categoryShowAllSubtitle)
                                 : null,
                             trailing: isSelected
                                 ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 24)

@@ -79,7 +79,7 @@ void main() {
     expect(find.text('ML'), findsOneWidget);
     expect(find.text('Litro'), findsOneWidget);
     expect(find.text('Gramas'), findsOneWidget);
-    expect(find.text('Kilogramas'), findsOneWidget);
+    expect(find.text('Quilogramas'), findsOneWidget);
     expect(find.text('Outros (inserir valor)'), findsOneWidget);
 
     // Initial message under Default unit:
@@ -121,10 +121,10 @@ void main() {
     expect(find.text('200 g'), findsOneWidget);
     expect(find.text('500 g'), findsOneWidget);
 
-    // Tap 'Kilogramas'
-    await tester.tap(find.text('Kilogramas'), warnIfMissed: false);
+    // Tap 'Quilogramas'
+    await tester.tap(find.text('Quilogramas'), warnIfMissed: false);
     await tester.pump();
-    expect(find.text('Tamanhos comuns (Kilogramas):'), findsOneWidget);
+    expect(find.text('Tamanhos comuns (Quilogramas):'), findsOneWidget);
     expect(find.text('1 kg'), findsOneWidget);
     expect(find.text('5 kg'), findsOneWidget);
 

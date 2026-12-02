@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
@@ -137,7 +139,7 @@ void main() {
     await tester.pump();
     expect(key.currentState?.flowState, equals(CameraFlowState.idle));
 
-    key.currentState!.resumeScanner();
+    unawaited(key.currentState!.resumeScanner());
     await tester.pump();
     expect(key.currentState?.flowState, equals(CameraFlowState.initializing));
   });

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:dispensa_livre/core/db/database.dart';
+import 'package:dispensa_livre/core/time/clock.dart';
 
 class PantryItemWithProduct {
   final PantryItem item;
@@ -15,8 +16,9 @@ class PantryItemWithProduct {
 
 class PantryRepository {
   final AppDatabase db;
+  final Clock clock;
 
-  PantryRepository(this.db);
+  PantryRepository(this.db, {this.clock = const SystemClock()});
 
   Stream<List<PantryItemWithProduct>> watchActiveItems({
     String? locationFilter,
@@ -128,51 +130,48 @@ class PantryRepository {
     });
   }
 
-  Future<void> consumeOne(int itemId) async {
-    final item = await (db.select(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).getSingle();
-    if (item.quantity > 1) {
-      await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
-        PantryItemsCompanion(quantity: Value(item.quantity - 1)),
-      );
-      await db.into(db.consumptionEvents).insert(
-            ConsumptionEventsCompanion.insert(
-              pantryItemId: itemId,
-              type: 'used',
-              amount: const Value(1),
-            ),
-          );
-    } else {
-      await markFinished(itemId);
-    }
-  }
-
-  Future<void> markFinished(int itemId) async {
-    await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
-      PantryItemsCompanion(
-        status: const Value('used'),
-        closedAt: Value(DateTime.now()),
-      ),
-    );
-    await db.into(db.consumptionEvents).insert(
-          ConsumptionEventsCompanion.insert(
-            pantryItemId: itemId,
-            type: 'finished',
-            amount: const Value(1),
-          ),
+  /// "Usei 1": takes one unit, or finishes the item when it was the last one.
+  ///
+  /// Read and write run in one transaction so two quick taps cannot both see
+  /// the same quantity; taps on an item that is already closed are ignored.
+  Future<void> consumeOne(int itemId) {
+    return db.transaction(() async {
+      final item = await (db.select(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).getSingle();
+      if (item.status != 'active') return;
+      if (item.quantity > 1) {
+        await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
+          PantryItemsCompanion(quantity: Value(item.quantity - 1)),
         );
+        await _recordEvent(itemId, 'used');
+      } else {
+        await markFinished(itemId);
+      }
+    });
   }
 
-  Future<void> markDiscarded(int itemId) async {
-    await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
-      PantryItemsCompanion(
-        status: const Value('discarded'),
-        closedAt: Value(DateTime.now()),
-      ),
-    );
-    await db.into(db.consumptionEvents).insert(
+  Future<void> markFinished(int itemId) => _close(itemId, status: 'used', eventType: 'finished');
+
+  Future<void> markDiscarded(int itemId) => _close(itemId, status: 'discarded', eventType: 'discarded');
+
+  /// Closes an item and logs why, atomically: an item is never closed without
+  /// its history entry, nor the other way round.
+  Future<void> _close(int itemId, {required String status, required String eventType}) {
+    return db.transaction(() async {
+      await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
+        PantryItemsCompanion(
+          status: Value(status),
+          closedAt: Value(clock.now()),
+        ),
+      );
+      await _recordEvent(itemId, eventType);
+    });
+  }
+
+  Future<void> _recordEvent(int itemId, String type) {
+    return db.into(db.consumptionEvents).insert(
           ConsumptionEventsCompanion.insert(
             pantryItemId: itemId,
-            type: 'discarded',
+            type: type,
             amount: const Value(1),
           ),
         );
@@ -182,7 +181,7 @@ class PantryRepository {
     await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
       PantryItemsCompanion(
         status: const Value('deleted'),
-        closedAt: Value(DateTime.now()),
+        closedAt: Value(clock.now()),
       ),
     );
   }
@@ -192,7 +191,7 @@ class PantryRepository {
     await (db.update(db.pantryItems)..where((tbl) => tbl.id.isIn(itemIds))).write(
       PantryItemsCompanion(
         status: const Value('deleted'),
-        closedAt: Value(DateTime.now()),
+        closedAt: Value(clock.now()),
       ),
     );
   }
@@ -240,15 +239,17 @@ class PantryRepository {
       return;
     }
 
-    final item = await (db.select(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).getSingle();
-    final isFirstOpening = item.openedAt == null && fullnessPercent < 100;
+    await db.transaction(() async {
+      final item = await (db.select(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).getSingle();
+      final isFirstOpening = item.openedAt == null && fullnessPercent < 100;
 
-    await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
-      PantryItemsCompanion(
-        fullnessPercent: Value(fullnessPercent),
-        openedAt: isFirstOpening ? Value(DateTime.now()) : const Value.absent(),
-      ),
-    );
+      await (db.update(db.pantryItems)..where((tbl) => tbl.id.equals(itemId))).write(
+        PantryItemsCompanion(
+          fullnessPercent: Value(fullnessPercent),
+          openedAt: isFirstOpening ? Value(clock.now()) : const Value.absent(),
+        ),
+      );
+    });
   }
 
   Future<void> updateLocation(int itemId, String location) async {

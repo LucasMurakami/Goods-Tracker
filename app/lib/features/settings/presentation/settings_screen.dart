@@ -37,25 +37,32 @@ final settingsControllerProvider =
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  static String _periodLabel(int hour, AppLocalizations l10n) {
+    if (hour < 12) return l10n.settingsPeriodMorning;
+    if (hour < 18) return l10n.settingsPeriodAfternoon;
+    return l10n.settingsPeriodEvening;
+  }
+
   Future<void> _checkAndRequestNotificationPermission(BuildContext context) async {
     final status = await Permission.notification.status;
     if (status.isDenied && context.mounted) {
+      final l10n = AppLocalizations.of(context);
       final shouldRequest = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Lembretes de Validade'),
-          content: const Text(
-            'Para que o Dispensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.',
-            style: TextStyle(fontSize: 18),
+          title: Text(l10n.settingsPermissionTitle),
+          content: Text(
+            l10n.settingsPermissionMessage,
+            style: const TextStyle(fontSize: 18),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Agora não', style: TextStyle(fontSize: 16)),
+              child: Text(l10n.settingsPermissionLater, style: const TextStyle(fontSize: 16)),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Permitir avisos', style: TextStyle(fontSize: 16)),
+              child: Text(l10n.settingsPermissionAllow, style: const TextStyle(fontSize: 16)),
             ),
           ],
         ),
@@ -90,7 +97,7 @@ class SettingsScreen extends ConsumerWidget {
             leading: Icon(Icons.notifications_active_outlined, size: 36, color: theme.colorScheme.primary),
             title: Text(l10n.settingsNotificationTime, style: theme.textTheme.titleMedium),
             subtitle: Text(
-              '$hourFormatted:$minuteFormatted (${reminderTime.hour < 12 ? 'Manhã' : 'Tarde'})',
+              '$hourFormatted:$minuteFormatted (${_periodLabel(reminderTime.hour, l10n)})',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             trailing: const Icon(Icons.arrow_forward_ios, size: 20),

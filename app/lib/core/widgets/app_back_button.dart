@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 
 /// Reusable universal back button component that navigates backwards
 /// through the navigation stack, or safely falls back to a given route.
@@ -8,7 +9,8 @@ class AppBackButton extends StatelessWidget {
   final String? fallbackRoute;
   final Color? color;
   final double size;
-  final String tooltip;
+  /// Defaults to the localized "Voltar".
+  final String? tooltip;
 
   const AppBackButton({
     super.key,
@@ -16,7 +18,7 @@ class AppBackButton extends StatelessWidget {
     this.fallbackRoute,
     this.color,
     this.size = 28,
-    this.tooltip = 'Voltar',
+    this.tooltip,
   });
 
   /// Universal backwards navigation helper.
@@ -36,7 +38,7 @@ class AppBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       icon: Icon(Icons.arrow_back, size: size, color: color),
-      tooltip: tooltip,
+      tooltip: tooltip ?? AppLocalizations.of(context).btnBack,
       onPressed: () {
         if (onPressed != null) {
           onPressed!();
