@@ -8,6 +8,9 @@ class AppTheme {
   // Typography tokens (Grotesque / Atkinson Hyperlegible)
   static const String fontFamily = 'AtkinsonHyperlegible';
 
+  /// Largest system font scale the layout honours (see DispensaLivreApp).
+  static const double maxTextScale = 1.3;
+
   // Clean marketplace palette (iFood-inspired): white canvas, one appetizing
   // brand red, soft grey fills instead of outlined boxes.
   static const Color surfaceCanvas = Color(0xFFFFFFFF); // Clean white canvas
@@ -74,7 +77,6 @@ class AppTheme {
           fontSize: 24,
           fontWeight: FontWeight.w800,
           color: textPrimary,
-          letterSpacing: -0.5,
         ),
       ),
       textTheme: const TextTheme(
@@ -83,7 +85,6 @@ class AppTheme {
           fontSize: 26,
           fontWeight: FontWeight.w800,
           color: textPrimary,
-          letterSpacing: -0.5,
           height: 1.2,
         ),
         titleLarge: TextStyle(
@@ -91,7 +92,6 @@ class AppTheme {
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: textPrimary,
-          letterSpacing: -0.3,
           height: 1.25,
         ),
         titleMedium: TextStyle(
@@ -99,7 +99,6 @@ class AppTheme {
           fontSize: 17,
           fontWeight: FontWeight.w700,
           color: textPrimary,
-          letterSpacing: -0.2,
           height: 1.3,
         ),
         bodyLarge: TextStyle(
@@ -131,14 +130,8 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -148,14 +141,8 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -165,14 +152,8 @@ class AppTheme {
           minimumSize: const Size(double.infinity, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           side: const BorderSide(color: borderHairline, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -191,10 +172,7 @@ class AppTheme {
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 24,
-            color: isSelected ? carbonBlack : textSecondary,
-          );
+          return IconThemeData(size: 24, color: isSelected ? carbonBlack : textSecondary);
         }),
       ),
       cardTheme: CardThemeData(
@@ -211,14 +189,8 @@ class AppTheme {
         fillColor: surfaceCardTinted,
         hintStyle: const TextStyle(fontFamily: fontFamily, color: textMuted, fontSize: 16),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: carbonBlack, width: 1.5),
@@ -228,9 +200,7 @@ class AppTheme {
         backgroundColor: surfaceCard,
         surfaceTintColor: Colors.transparent,
         showDragHandle: false,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surfaceCard,
@@ -249,11 +219,7 @@ class AppTheme {
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      dividerTheme: const DividerThemeData(
-        color: borderHairline,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: const DividerThemeData(color: borderHairline, thickness: 1, space: 1),
     );
   }
 }

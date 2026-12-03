@@ -292,12 +292,6 @@ abstract class AppLocalizations {
   /// **'Escanear código de barras'**
   String get btnScanBarcode;
 
-  /// No description provided for @btnScanExpiry.
-  ///
-  /// In pt, this message translates to:
-  /// **'Escanear validade'**
-  String get btnScanExpiry;
-
   /// No description provided for @btnAddAnother.
   ///
   /// In pt, this message translates to:
@@ -351,12 +345,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Aponte a câmera para o código de barras'**
   String get scannerHintBarcode;
-
-  /// No description provided for @scannerHintExpiry.
-  ///
-  /// In pt, this message translates to:
-  /// **'Aponte para a data de validade (VAL)'**
-  String get scannerHintExpiry;
 
   /// No description provided for @scannerNeedMoreLight.
   ///
@@ -1354,29 +1342,23 @@ abstract class AppLocalizations {
   /// **'Ano'**
   String get datePickerYear;
 
-  /// No description provided for @datePickerIncrease.
-  ///
-  /// In pt, this message translates to:
-  /// **'Aumentar {part}'**
-  String datePickerIncrease(String part);
-
-  /// No description provided for @datePickerDecrease.
-  ///
-  /// In pt, this message translates to:
-  /// **'Diminuir {part}'**
-  String datePickerDecrease(String part);
-
   /// No description provided for @datePickerChoose.
   ///
   /// In pt, this message translates to:
-  /// **'Escolher a data'**
+  /// **'Ou toque na data da embalagem'**
   String get datePickerChoose;
 
   /// No description provided for @datePickerQuickTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Ou toque num atalho'**
+  /// **'Atalhos'**
   String get datePickerQuickTitle;
+
+  /// No description provided for @datePickerQuickHelper.
+  ///
+  /// In pt, this message translates to:
+  /// **'Para frutas, verduras e o que não tem data impressa'**
+  String get datePickerQuickHelper;
 
   /// No description provided for @datePresetWeek.
   ///
@@ -1408,11 +1390,11 @@ abstract class AppLocalizations {
   /// **'+6 meses'**
   String get datePresetSixMonths;
 
-  /// No description provided for @datePresetYear.
+  /// No description provided for @datePresetNoExpiry.
   ///
   /// In pt, this message translates to:
-  /// **'+1 ano'**
-  String get datePresetYear;
+  /// **'Sem validade'**
+  String get datePresetNoExpiry;
 
   /// No description provided for @relativeExpired.
   ///
@@ -1489,26 +1471,14 @@ abstract class AppLocalizations {
   /// No description provided for @stepExpirySubtitle.
   ///
   /// In pt, this message translates to:
-  /// **'Fotografe a data da embalagem ou escolha abaixo.'**
+  /// **'Toque num atalho ou no mês e dia impressos na embalagem.'**
   String get stepExpirySubtitle;
 
   /// No description provided for @stepExpiryHint.
   ///
   /// In pt, this message translates to:
-  /// **'Escolha a data ou marque \"sem validade\" para continuar'**
+  /// **'Escolha a data ou toque em \"Sem validade\" para continuar'**
   String get stepExpiryHint;
-
-  /// No description provided for @stepExpiryUnclear.
-  ///
-  /// In pt, this message translates to:
-  /// **'Não temos certeza da data que a câmera leu. Confira abaixo e corrija se precisar.'**
-  String get stepExpiryUnclear;
-
-  /// No description provided for @stepExpiryScanned.
-  ///
-  /// In pt, this message translates to:
-  /// **'Data lida pela câmera. Confira se está certa.'**
-  String get stepExpiryScanned;
 
   /// No description provided for @stepDetailsTitle.
   ///
@@ -1762,18 +1732,6 @@ abstract class AppLocalizations {
   /// **'Ex: 330 ml, 6 latas, 1 pacote...'**
   String get quantityLabelHint;
 
-  /// No description provided for @scannerOcrNoText.
-  ///
-  /// In pt, this message translates to:
-  /// **'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.'**
-  String get scannerOcrNoText;
-
-  /// Snackbar after still-photo OCR found text but no date
-  ///
-  /// In pt, this message translates to:
-  /// **'Texto lido: \"{text}\". Tente afastar um pouco para melhor foco ou digite manualmente.'**
-  String scannerOcrReadText(String text);
-
   /// No description provided for @settingsPermissionTitle.
   ///
   /// In pt, this message translates to:
@@ -1869,6 +1827,240 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Abra o Dispensa Livre para conferir a validade dos seus produtos.'**
   String get reminderCheckInBody;
+
+  /// No description provided for @receiptEntryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ler nota fiscal'**
+  String get receiptEntryTitle;
+
+  /// No description provided for @receiptBannerTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fez compras?'**
+  String get receiptBannerTitle;
+
+  /// No description provided for @receiptBannerBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Leia o QR Code da nota fiscal e guarde tudo de uma vez.'**
+  String get receiptBannerBody;
+
+  /// No description provided for @receiptBannerAction.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ler nota'**
+  String get receiptBannerAction;
+
+  /// No description provided for @receiptScanHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Aponte para o QR Code quadrado no fim da nota fiscal'**
+  String get receiptScanHint;
+
+  /// No description provided for @receiptPasteLink.
+  ///
+  /// In pt, this message translates to:
+  /// **'Colar link da nota'**
+  String get receiptPasteLink;
+
+  /// No description provided for @receiptPasteTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Colar o link da nota'**
+  String get receiptPasteTitle;
+
+  /// No description provided for @receiptPasteSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Copie o endereço que aparece embaixo do QR Code ou no e-mail da compra.'**
+  String get receiptPasteSubtitle;
+
+  /// No description provided for @receiptPasteHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'https://www.sefaz...'**
+  String get receiptPasteHint;
+
+  /// No description provided for @receiptPasteSubmit.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscar nota'**
+  String get receiptPasteSubmit;
+
+  /// No description provided for @receiptPasteInvalid.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esse link não é de uma nota fiscal. Confira se copiou o endereço inteiro.'**
+  String get receiptPasteInvalid;
+
+  /// No description provided for @receiptNotAReceipt.
+  ///
+  /// In pt, this message translates to:
+  /// **'Esse código não é de nota fiscal. Procure o QR Code quadrado no fim do cupom.'**
+  String get receiptNotAReceipt;
+
+  /// No description provided for @receiptLoadingTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscando sua nota…'**
+  String get receiptLoadingTitle;
+
+  /// No description provided for @receiptLoadingBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Estamos pegando a lista de produtos no site da Fazenda do seu estado.'**
+  String get receiptLoadingBody;
+
+  /// No description provided for @receiptErrorNetworkTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não conseguimos abrir a nota'**
+  String get receiptErrorNetworkTitle;
+
+  /// No description provided for @receiptErrorNetworkBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Confira se a internet está ligada e tente de novo. O site da Fazenda às vezes fica fora do ar.'**
+  String get receiptErrorNetworkBody;
+
+  /// No description provided for @receiptErrorUnreadableTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não conseguimos ler os produtos'**
+  String get receiptErrorUnreadableTitle;
+
+  /// No description provided for @receiptErrorUnreadableBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'O site da Fazenda mostrou esta nota de um jeito que ainda não sabemos ler. Você pode adicionar os produtos um por um.'**
+  String get receiptErrorUnreadableBody;
+
+  /// No description provided for @receiptAddOneByOne.
+  ///
+  /// In pt, this message translates to:
+  /// **'Adicionar um por um'**
+  String get receiptAddOneByOne;
+
+  /// No description provided for @receiptReviewTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nota fiscal'**
+  String get receiptReviewTitle;
+
+  /// No description provided for @receiptStoreUnknown.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sua compra'**
+  String get receiptStoreUnknown;
+
+  /// No description provided for @receiptProductsCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 produto na nota} other{{count} produtos na nota}}'**
+  String receiptProductsCount(int count);
+
+  /// No description provided for @receiptReviewHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desmarque o que não vai guardar. Toque para mudar.'**
+  String get receiptReviewHint;
+
+  /// No description provided for @receiptSaveShort.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar na dispensa'**
+  String get receiptSaveShort;
+
+  /// No description provided for @receiptNoExpiry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem validade'**
+  String get receiptNoExpiry;
+
+  /// No description provided for @receiptSetExpiry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pôr validade'**
+  String get receiptSetExpiry;
+
+  /// No description provided for @receiptExpiryOn.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vence {date}'**
+  String receiptExpiryOn(String date);
+
+  /// No description provided for @receiptSaveButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Nenhum produto marcado} =1{Guardar 1 produto} other{Guardar {count} produtos}}'**
+  String receiptSaveButton(int count);
+
+  /// No description provided for @receiptSaved.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{Pronto! 1 produto guardado na dispensa.} other{Pronto! {count} produtos guardados na dispensa.}}'**
+  String receiptSaved(int count);
+
+  /// No description provided for @receiptSaveError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não conseguimos guardar os produtos. Tente de novo.'**
+  String get receiptSaveError;
+
+  /// No description provided for @receiptEditTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Editar produto'**
+  String get receiptEditTitle;
+
+  /// No description provided for @receiptEditName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome do produto'**
+  String get receiptEditName;
+
+  /// No description provided for @receiptEditDone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pronto'**
+  String get receiptEditDone;
+
+  /// No description provided for @receiptPrintedAs.
+  ///
+  /// In pt, this message translates to:
+  /// **'Na nota: {text}'**
+  String receiptPrintedAs(String text);
+
+  /// No description provided for @receiptIncludeLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Guardar {name}'**
+  String receiptIncludeLabel(String name);
+
+  /// No description provided for @receiptLeaveTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sair sem guardar?'**
+  String get receiptLeaveTitle;
+
+  /// No description provided for @receiptLeaveMessage.
+  ///
+  /// In pt, this message translates to:
+  /// **'Os produtos desta nota ainda não foram guardados na dispensa.'**
+  String get receiptLeaveMessage;
+
+  /// No description provided for @receiptLeaveConfirm.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sair sem guardar'**
+  String get receiptLeaveConfirm;
+
+  /// No description provided for @receiptLookingUp.
+  ///
+  /// In pt, this message translates to:
+  /// **'Buscando nomes e fotos…'**
+  String get receiptLookingUp;
 }
 
 class _AppLocalizationsDelegate

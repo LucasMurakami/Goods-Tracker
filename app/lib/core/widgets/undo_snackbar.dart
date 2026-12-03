@@ -36,21 +36,13 @@ class UndoBar {
             color: Colors.white,
           ),
         ),
-        action: SnackBarAction(
-          label: _undoLabel.toUpperCase(),
-          textColor: const Color(0xFFFFD27A),
-          onPressed: onUndo,
-        ),
+        action: SnackBarAction(label: _undoLabel.toUpperCase(), textColor: const Color(0xFFFFD27A), onPressed: onUndo),
       ),
     );
   }
 }
 
 /// Convenience for callers that are still mounted when showing the bar.
-void showUndoSnackBar(
-  BuildContext context, {
-  required String message,
-  required VoidCallback onUndo,
-}) {
+void showUndoSnackBar(BuildContext context, {required String message, required VoidCallback onUndo}) {
   UndoBar.of(context).show(message: message, onUndo: onUndo);
 }

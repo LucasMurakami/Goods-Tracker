@@ -322,6 +322,68 @@ void main() {
 
     container.dispose();
   });
+
+  testWidgets('the camera stops while the add form covers the Adicionar tab', (tester) async {
+    // Regression: the scanner lives in the tab's own navigator while the form
+    // is pushed on the root one. It used to keep scanning behind the form and
+    // open a second form when it saw the same package again.
+    final container = ProviderContainer();
+    final rootKey = GlobalKey<NavigatorState>();
+    final router = GoRouter(
+      navigatorKey: rootKey,
+      initialLocation: '/add',
+      observers: [rootRouteObserver],
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => ActiveTabScope(
+            activeIndex: shell.currentIndex,
+            child: Scaffold(body: shell),
+          ),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/pantry', builder: (context, state) => const Text('Pantry Content')),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: '/add', builder: (context, state) => const BarcodeScanScreen()),
+            ]),
+          ],
+        ),
+        GoRoute(
+          path: '/add/info',
+          parentNavigatorKey: rootKey,
+          builder: (context, state) => const Scaffold(body: Text('Add Info Screen')),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    ScannerView scanner() => tester.widget<ScannerView>(find.byType(ScannerView, skipOffstage: false));
+    expect(scanner().isActive, isTrue);
+
+    unawaited(router.push('/add/info'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Add Info Screen'), findsOneWidget);
+    expect(scanner().isActive, isFalse, reason: 'camera must stop behind the form');
+
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(scanner().isActive, isTrue, reason: 'camera comes back when the form closes');
+
+    container.dispose();
+  });
 }
 
 class _FakeProductLookupService extends ProductLookupService {

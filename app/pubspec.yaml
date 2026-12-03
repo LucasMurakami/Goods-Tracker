@@ -36,7 +36,6 @@ dependencies:
   # Camera & on-device ML
   camera: ^0.12.1
   google_mlkit_barcode_scanning: ^0.16.1
-  google_mlkit_text_recognition: ^0.17.1
 
   # Reminders
   flutter_local_notifications: ^22.3.1

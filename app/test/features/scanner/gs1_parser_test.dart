@@ -27,4 +27,27 @@ void main() {
       expect(res.expirationDate, DateTime(2026, 2, 28));
     });
   });
+
+  group('productCode', () {
+    test('accepts EAN-13, EAN-8 and UPC-A with a correct check digit', () {
+      expect(Gs1Parser.productCode('7891000100103'), '7891000100103');
+      expect(Gs1Parser.productCode('78912939'), '78912939');
+      expect(Gs1Parser.productCode('036000291452'), '036000291452');
+    });
+
+    test('ignores misreads: wrong check digit, short fragments, letters', () {
+      expect(Gs1Parser.productCode('7891000100104'), isNull, reason: 'one digit off');
+      expect(Gs1Parser.productCode('000012'), isNull, reason: 'a fragment from another symbology');
+      expect(Gs1Parser.productCode('2001'), isNull);
+      expect(Gs1Parser.productCode('ABC-123'), isNull);
+      expect(Gs1Parser.productCode('https://www.nfce.fazenda.sp.gov.br/qrcode?p=1'), isNull);
+    });
+
+    test('reads the GTIN and expiry from a raw GS1 DataMatrix element string', () {
+      final r = Gs1Parser.parse('010789100010010310LOTE717261231');
+      expect(r.gtin, '07891000100103');
+      expect(r.expirationDate, DateTime(2026, 12, 31));
+      expect(Gs1Parser.productCode('0107891000100103'), '07891000100103');
+    });
+  });
 }

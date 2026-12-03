@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
@@ -23,28 +24,20 @@ class _UnitDefinition {
   final IconData icon;
   final List<String> presets;
 
-  const _UnitDefinition({
-    required this.unit,
-    required this.icon,
-    this.presets = const [],
-  });
+  const _UnitDefinition({required this.unit, required this.icon, this.presets = const []});
 
   String label(AppLocalizations l10n) => switch (unit) {
-        PackagingUnit.none => l10n.unitNone,
-        PackagingUnit.ml => l10n.unitMl,
-        PackagingUnit.l => l10n.unitLiter,
-        PackagingUnit.g => l10n.unitGrams,
-        PackagingUnit.kg => l10n.unitKilograms,
-        PackagingUnit.other => l10n.unitOther,
-      };
+    PackagingUnit.none => l10n.unitNone,
+    PackagingUnit.ml => l10n.unitMl,
+    PackagingUnit.l => l10n.unitLiter,
+    PackagingUnit.g => l10n.unitGrams,
+    PackagingUnit.kg => l10n.unitKilograms,
+    PackagingUnit.other => l10n.unitOther,
+  };
 }
 
 const List<_UnitDefinition> _units = [
-  _UnitDefinition(
-    unit: PackagingUnit.none,
-    icon: Icons.remove_circle_outline,
-    presets: [],
-  ),
+  _UnitDefinition(unit: PackagingUnit.none, icon: Icons.remove_circle_outline, presets: []),
   _UnitDefinition(
     unit: PackagingUnit.ml,
     icon: Icons.local_drink_outlined,
@@ -65,11 +58,7 @@ const List<_UnitDefinition> _units = [
     icon: Icons.fitness_center_outlined,
     presets: ['1 kg', '2 kg', '5 kg', '10 kg'],
   ),
-  _UnitDefinition(
-    unit: PackagingUnit.other,
-    icon: Icons.edit_note_rounded,
-    presets: [],
-  ),
+  _UnitDefinition(unit: PackagingUnit.other, icon: Icons.edit_note_rounded, presets: []),
 ];
 
 class StepDetailsScreen extends ConsumerStatefulWidget {
@@ -239,10 +228,7 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
           backgroundColor: AppTheme.carbonBlack,
           content: Text(
             'Lote salvo! Selecione a próxima data para "${draft.name}".',
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w700),
           ),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -287,23 +273,11 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
             icon: Icons.check_rounded,
             onPressed: _saving ? null : () => _saveCurrentDraft(addAnotherDate: false),
           ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              side: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              foregroundColor: AppTheme.carbonBlack,
-            ),
-            icon: const Icon(Icons.playlist_add_rounded, size: 22),
-            label: const Text(
-              'Salvar e adicionar outra data',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+          const SizedBox(height: 8),
+          BigButton(
+            label: 'Salvar e adicionar outra data',
+            icon: Icons.playlist_add_rounded,
+            tonal: true,
             onPressed: _saving ? null : () => _saveCurrentDraft(addAnotherDate: true),
           ),
         ],
@@ -311,293 +285,90 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Quantity Card
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.quantityLabel.toUpperCase(),
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: AppTheme.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Total de unidades',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      onTap: _quantity > 1 ? () => setState(() => _quantity--) : null,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: _quantity > 1 ? AppTheme.surfaceBackground : const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                        ),
-                        child: Icon(
-                          Icons.remove,
-                          size: 20,
-                          color: _quantity > 1 ? AppTheme.carbonBlack : AppTheme.textMuted,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        '$_quantity',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.carbonBlack,
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => setState(() => _quantity++),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceBackground,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                        ),
-                        child: const Icon(
-                          Icons.add,
-                          size: 20,
-                          color: AppTheme.carbonBlack,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          FormSection(
+            title: l10n.quantityLabel,
+            helper: 'Quantas unidades você comprou',
+            child: _QuantityStepper(value: _quantity, onChanged: (q) => setState(() => _quantity = q)),
           ),
-          const SizedBox(height: 16),
-
-          // 2. Storage Location Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-            ),
+          formSectionGap,
+          FormSection(
+            title: l10n.locationLabel,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.locationLabel.toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 12),
                 Row(
                   children: [
                     _locationTile('pantry', l10n.locationPantry, Icons.shelves),
-                    const SizedBox(width: 8),
-                    _locationTile('fridge', l10n.locationFridge, Icons.kitchen),
+                    const SizedBox(width: 10),
+                    _locationTile('fridge', l10n.locationFridge, Icons.kitchen_outlined),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    _locationTile('freezer', l10n.locationFreezer, Icons.ac_unit),
-                    const SizedBox(width: 8),
+                    _locationTile('freezer', l10n.locationFreezer, Icons.ac_unit_rounded),
+                    const SizedBox(width: 10),
                     _locationTile('lavabo', l10n.locationLavabo, Icons.clean_hands_outlined),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-
-          // 3. Packaging & Measure Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-            ),
+          formSectionGap,
+          FormSection(
+            title: 'Unidade de medida',
+            helper: 'O tamanho da embalagem, se quiser anotar',
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    const Text(
-                      'Unidade de medida',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.carbonBlack,
-                      ),
-                    ),
-                    if (_selectedPreset != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceBackground,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                        ),
-                        child: Text(
-                          _selectedPreset!,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.carbonBlack,
-                          ),
-                        ),
+                    for (final unitDef in _units)
+                      SelectTile(
+                        label: unitDef.label(l10n),
+                        icon: unitDef.icon,
+                        minHeight: 48,
+                        selected: _selectedUnit == unitDef.unit,
+                        onTap: () => _onUnitSelected(unitDef.unit),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _units.map((unitDef) {
-                    final isSelected = _selectedUnit == unitDef.unit;
-                    return ChoiceChip(
-                      avatar: Icon(
-                        unitDef.icon,
-                        size: 16,
-                        color: isSelected ? Colors.white : AppTheme.textSecondary,
-                      ),
-                      label: Text(
-                        unitDef.label(AppLocalizations.of(context)),
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: isSelected ? Colors.white : AppTheme.carbonBlack,
-                        ),
-                      ),
-                      selected: isSelected,
-                      selectedColor: AppTheme.carbonBlack,
-                      backgroundColor: AppTheme.surfaceCard,
-                      side: BorderSide(
-                        color: isSelected ? AppTheme.carbonBlack : AppTheme.borderHairline,
-                        width: 1.0,
-                      ),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      onSelected: (_) => _onUnitSelected(unitDef.unit),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceBackground,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                  ),
-                  child: _buildUnitContent(),
-                ),
+                const SizedBox(height: 16),
+                _buildUnitContent(),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-
-          // 4. Price Card
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.priceLabel.toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: AppTheme.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.carbonBlack,
-                  ),
-                  decoration: InputDecoration(
-                    prefixText: 'R\$ ',
-                    prefixStyle: const TextStyle(
+          formSectionGap,
+          FormSection(
+            title: l10n.priceLabel,
+            child: TextField(
+              controller: _priceController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
+              ),
+              decoration: const InputDecoration(
+                // Always visible (prefixText hides until focus), so the field
+                // says "money" before anyone taps it.
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(left: 16, right: 6),
+                  child: Text(
+                    'R\$',
+                    style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.carbonBlack,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textSecondary,
                     ),
-                    hintText: '0,00',
-                    hintStyle: const TextStyle(color: AppTheme.textMuted),
-                    filled: true,
-                    fillColor: AppTheme.surfaceCard,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   ),
                 ),
-              ],
+                prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                hintText: '0,00',
+              ),
             ),
           ),
         ],
@@ -606,68 +377,32 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
   }
 
   Widget _buildUnitContent() {
+    final l10n = AppLocalizations.of(context);
     if (_selectedUnit == PackagingUnit.none) {
-      return const Row(
-        children: [
-          Icon(Icons.info_outline, color: AppTheme.textMuted, size: 20),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Nenhum tamanho definido (o item será contado apenas por unidades).',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-          ),
-        ],
+      return const Text(
+        'Nenhum tamanho definido (o item será contado apenas por unidades).',
+        style: FormSection.helperStyle,
       );
     }
 
     if (_selectedUnit == PackagingUnit.other) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
             'Digite o tamanho ou medida da embalagem:',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.carbonBlack,
-            ),
+            style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 16, color: AppTheme.textPrimary),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _quantityLabelController,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.carbonBlack,
-            ),
+            style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 18, color: AppTheme.textPrimary),
             decoration: InputDecoration(
-              hintText: AppLocalizations.of(context).quantityLabelHint,
-              hintStyle: const TextStyle(color: AppTheme.textMuted),
-              filled: true,
-              fillColor: AppTheme.surfaceCard,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              hintText: l10n.quantityLabelHint,
               suffixIcon: _quantityLabelController.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
+                      icon: const Icon(Icons.clear, size: 22),
+                      tooltip: l10n.btnCancel,
                       onPressed: () {
                         setState(() {
                           _quantityLabelController.clear();
@@ -686,111 +421,91 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            Text(
-              AppLocalizations.of(context).unitCommonSizes(def.label(AppLocalizations.of(context))),
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.carbonBlack,
-              ),
-            ),
-            if (_selectedPreset != null)
-              Text(
-                'Selecionado: $_selectedPreset',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.carbonBlack,
-                ),
-              ),
-          ],
+        Text(
+          l10n.unitCommonSizes(def.label(l10n)),
+          style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 16, color: AppTheme.textPrimary),
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: def.presets.map((preset) {
-            final isSelected = _selectedPreset == preset;
-            return ChoiceChip(
-              label: Text(
-                preset,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? Colors.white : AppTheme.carbonBlack,
-                ),
+          children: [
+            for (final preset in def.presets)
+              SelectTile(
+                label: preset,
+                minHeight: 48,
+                selected: _selectedPreset == preset,
+                onTap: () => _onPresetSelected(preset),
               ),
-              selected: isSelected,
-              selectedColor: AppTheme.carbonBlack,
-              backgroundColor: AppTheme.surfaceCard,
-              side: BorderSide(
-                color: isSelected ? AppTheme.carbonBlack : AppTheme.borderHairline,
-                width: 1.0,
-              ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              showCheckmark: isSelected,
-              checkmarkColor: Colors.white,
-              onSelected: (_) => _onPresetSelected(preset),
-            );
-          }).toList(),
+          ],
         ),
       ],
     );
   }
 
   Widget _locationTile(String key, String label, IconData icon) {
-    final isSelected = _location == key;
-
     return Expanded(
-      child: InkWell(
+      child: SelectTile(
+        label: label,
+        icon: icon,
+        expand: true,
+        vertical: true,
+        minHeight: 72,
+        selected: _location == key,
         onTap: () => setState(() => _location = key),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.carbonBlack : AppTheme.surfaceCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSelected ? AppTheme.carbonBlack : AppTheme.borderHairline,
-              width: 1.0,
+      ),
+    );
+  }
+}
+
+/// Big − 3 + control: 56dp buttons and a number large enough to check at a
+/// glance. Minus is disabled (not hidden) at 1.
+class _QuantityStepper extends StatelessWidget {
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  const _QuantityStepper({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(IconData icon, String tooltip, VoidCallback? onTap) => SizedBox(
+      width: 64,
+      height: 56,
+      child: IconButton(
+        onPressed: onTap,
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          backgroundColor: AppTheme.surfaceCardTinted,
+          disabledBackgroundColor: AppTheme.surfaceSunken,
+          foregroundColor: AppTheme.textPrimary,
+          disabledForegroundColor: AppTheme.textMuted,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        icon: Icon(icon, size: 28),
+      ),
+    );
+
+    return Row(
+      children: [
+        button(Icons.remove_rounded, 'Diminuir', value > 1 ? () => onChanged(value - 1) : null),
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 30,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isSelected ? Colors.white : AppTheme.textSecondary,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? Colors.white : AppTheme.carbonBlack,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
+        button(Icons.add_rounded, 'Aumentar', () => onChanged(value + 1)),
+      ],
     );
   }
 }

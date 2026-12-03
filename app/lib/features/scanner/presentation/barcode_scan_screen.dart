@@ -1,20 +1,20 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dispensa_livre/app/router.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
+import 'package:dispensa_livre/features/receipt_import/domain/nfce_qr_code.dart';
+import 'package:dispensa_livre/features/receipt_import/presentation/receipt_import_controller.dart';
 import 'package:dispensa_livre/features/scanner/lookup/product_lookup_source.dart';
 import 'package:dispensa_livre/features/scanner/presentation/scanner_view.dart';
 
 /// Explicit phases for barcode product lookup
-enum BarcodeLookupPhase {
-  idle,
-  searchingLocal,
-  searchingOnline,
-}
+enum BarcodeLookupPhase { idle, searchingLocal, searchingOnline }
 
 class BarcodeScanScreen extends ConsumerStatefulWidget {
   const BarcodeScanScreen({super.key});
@@ -31,12 +31,21 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
   Timer? _searchPhaseTimer;
   bool _isRouteTop = true;
 
+  ModalRoute<void>? _observedRoute;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != null) {
+    // Inside the tab bar this page sits in the tab's own navigator, but the
+    // add form (/add/info…) is pushed on the root one. Watch the root-level
+    // route that holds the tabs, or the camera never learns it is covered
+    // and keeps scanning behind the form.
+    final navigator = Navigator.maybeOf(context);
+    final route = (navigator == null ? null : ModalRoute.of(navigator.context)) ?? ModalRoute.of(context);
+    if (route != null && route != _observedRoute) {
+      rootRouteObserver.unsubscribe(this);
       rootRouteObserver.subscribe(this, route);
+      _observedRoute = route;
     }
   }
 
@@ -94,6 +103,15 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
   Future<void> _handleBarcodeScanned(String barcode, DateTime? gs1Expiry) async {
     if (_lookupPhase != BarcodeLookupPhase.idle) return;
 
+    // The QR code of a store receipt: add the whole purchase at once.
+    final receipt = NfceQrCode.tryParse(barcode);
+    if (receipt != null) {
+      unawaited(ref.read(receiptImportControllerProvider.notifier).load(receipt));
+      await context.push('/add/receipt/review');
+      if (mounted) _scannerKey.currentState?.resetScanner();
+      return;
+    }
+
     _startLookup(barcode);
 
     ProductLookupResult? result;
@@ -118,7 +136,9 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
       if (result.quantityLabel != null) controller.setQuantityLabel(result.quantityLabel);
       if (result.imageUrl != null) controller.setImageUrl(result.imageUrl);
       if (result.photoPath != null) controller.setPhotoPath(result.photoPath);
-      if (result.categoryKey != null) controller.setCategory(result.categoryKey!);
+      final known = result.categoryKey;
+      final category = known != null && known != 'other' ? known : AppCategories.guessFromName(result.name);
+      if (category != null) controller.setCategory(category);
       if (result.lastPriceCents != null && result.lastPriceDate != null) {
         controller.setLastPrice(result.lastPriceCents, result.lastPriceDate);
       }
@@ -159,21 +179,10 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
             decoration: BoxDecoration(
               color: const Color(0xFF1E293B),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppTheme.primaryGreen.withValues(alpha: 0.6),
-                width: 2,
-              ),
+              border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.6), width: 2),
               boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 24,
-                  spreadRadius: 4,
-                ),
-                BoxShadow(
-                  color: AppTheme.primaryGreen.withValues(alpha: 0.2),
-                  blurRadius: 32,
-                  spreadRadius: 2,
-                ),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 24, spreadRadius: 4),
+                BoxShadow(color: AppTheme.primaryGreen.withValues(alpha: 0.2), blurRadius: 32, spreadRadius: 2),
               ],
             ),
             child: Column(
@@ -181,25 +190,17 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
               children: [
                 if (_scannedBarcode != null) ...[
                   Container(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width - 96,
-                    ),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 96),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.15),
-                      ),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.qr_code_scanner_rounded,
-                          size: 20,
-                          color: Color(0xFF4ADE80),
-                        ),
+                        const Icon(Icons.qr_code_scanner_rounded, size: 20, color: Color(0xFF4ADE80)),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
@@ -243,15 +244,11 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 250),
                   child: Text(
-                    isOnline
-                        ? l10n.scannerSearchingOnline
-                        : l10n.scannerSearchingLocal,
+                    isOnline ? l10n.scannerSearchingOnline : l10n.scannerSearchingLocal,
                     key: ValueKey<bool>(isOnline),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: isOnline
-                          ? const Color(0xFFFDE68A)
-                          : const Color(0xFF94A3B8),
+                      color: isOnline ? const Color(0xFFFDE68A) : const Color(0xFF94A3B8),
                       fontSize: 15,
                       fontWeight: isOnline ? FontWeight.w600 : FontWeight.normal,
                       decoration: TextDecoration.none,
@@ -282,19 +279,32 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen> with Rout
     final shell = StatefulNavigationShell.maybeOf(context);
     final routerState = GoRouterState.of(context);
     final isRouteScanner = routerState.matchedLocation == '/add' || routerState.matchedLocation == '/scan';
-    final isTabActive = activeTab != null
-        ? activeTab == 1
-        : (shell != null ? shell.currentIndex == 1 : isRouteScanner);
-    final isScannerActive = isTabActive && _isRouteTop && _lookupPhase == BarcodeLookupPhase.idle;
+    final isTabActive = activeTab != null ? activeTab == 1 : (shell != null ? shell.currentIndex == 1 : isRouteScanner);
+    // The camera keeps running under the "searching" overlay: stopping and
+    // restarting it around every lookup is what left it broken.
+    final isScannerActive = isTabActive && _isRouteTop;
 
     return Stack(
       children: [
         ScannerView(
           key: _scannerKey,
-          mode: ScannerMode.barcode,
           isActive: isScannerActive,
           onBarcodeScanned: _handleBarcodeScanned,
           onManualFallback: _handleManualFallback,
+          extraActions: [
+            OutlinedButton.icon(
+              onPressed: () => context.push('/add/receipt'),
+              icon: const Icon(Icons.receipt_long_rounded, size: 26),
+              label: Text(l10n.receiptEntryTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: Colors.black.withValues(alpha: 0.45),
+                side: const BorderSide(color: Colors.white70, width: 1.5),
+                minimumSize: const Size.fromHeight(56),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              ),
+            ),
+          ],
         ),
         if (_lookupPhase != BarcodeLookupPhase.idle) _buildSearchingOverlay(context, l10n),
       ],

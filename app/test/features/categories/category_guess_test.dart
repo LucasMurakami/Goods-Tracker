@@ -27,6 +27,18 @@ void main() {
       expect(AppCategories.guessFromName('Molho de tomate'), 'canned');
     });
 
+    test('reads the shorthand printed on store receipts', () {
+      expect(AppCategories.guessFromName('Bisc rech choc 140 g'), 'snacks');
+      expect(AppCategories.guessFromName('Lte int piracanjuba 1 L'), 'dairy');
+      expect(AppCategories.guessFromName('Refrig coca cola 2 L'), 'beverages');
+      expect(AppCategories.guessFromName('Cr dent colgate 90 g'), 'hygiene');
+      expect(AppCategories.guessFromName('Pap hig neve 12'), 'hygiene');
+      expect(AppCategories.guessFromName('File peito frgo kg'), 'meat');
+      expect(AppCategories.guessFromName('Feij carioca 1 kg'), 'grains');
+      expect(AppCategories.guessFromName('Lte cond moça 395 g'), 'dairy');
+      expect(AppCategories.guessFromName('Desodor aero rexona'), 'hygiene', reason: 'words cut short still match');
+    });
+
     test('returns null when nothing matches or input is blank', () {
       expect(AppCategories.guessFromName('Xyzw'), isNull);
       expect(AppCategories.guessFromName('   '), isNull);

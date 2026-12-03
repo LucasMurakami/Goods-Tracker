@@ -16,6 +16,13 @@ class DispensaLivreApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: appRouter,
+      // The base sizes are already large (17–19sp body). Past 1.3× the
+      // phone's font setting stops helping: lines break mid-word and labels
+      // collide, which is what made text hard to read on small screens.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: AppTheme.maxTextScale,
+        child: child ?? const SizedBox.shrink(),
+      ),
       locale: const Locale('pt', 'BR'),
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -23,10 +30,7 @@ class DispensaLivreApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('pt', 'BR'),
-        Locale('pt', ''),
-      ],
+      supportedLocales: const [Locale('pt', 'BR'), Locale('pt', '')],
     );
   }
 }

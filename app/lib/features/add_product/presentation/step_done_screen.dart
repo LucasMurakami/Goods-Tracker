@@ -59,10 +59,7 @@ class StepDoneScreen extends ConsumerWidget {
                             child: Container(
                               width: 96,
                               height: 96,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.statusOkBg,
-                                shape: BoxShape.circle,
-                              ),
+                              decoration: const BoxDecoration(color: AppTheme.statusOkBg, shape: BoxShape.circle),
                               child: const Icon(Icons.check_circle_rounded, color: AppTheme.statusOk, size: 64),
                             ),
                           ),
@@ -76,7 +73,7 @@ class StepDoneScreen extends ConsumerWidget {
                               style: const TextStyle(
                                 fontFamily: AppTheme.fontFamily,
                                 fontSize: 30,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 color: AppTheme.textPrimary,
                               ),
                             ),
@@ -92,14 +89,15 @@ class StepDoneScreen extends ConsumerWidget {
                               color: AppTheme.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 28),
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               color: AppTheme.surfaceSunken,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(20),
                             ),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 ProductThumb(
                                   imageUrl: draft.imageUrl,
@@ -113,6 +111,17 @@ class StepDoneScreen extends ConsumerWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      Text(
+                                        name,
+                                        style: const TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
+                                          color: AppTheme.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
                                       _SummaryLine(
                                         label: l10n.doneSummaryExpiry,
                                         value: draft.expirationDate != null
@@ -143,21 +152,34 @@ class StepDoneScreen extends ConsumerWidget {
                               context.go('/add');
                             },
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           BigButton(
                             label: l10n.doneSameProduct,
                             icon: Icons.event_repeat_rounded,
-                            isPrimary: false,
+                            tonal: true,
                             onPressed: () {
                               ref.read(addProductControllerProvider.notifier).resetForNewBatch();
                               context.push('/add/expiry');
                             },
                           ),
-                          const SizedBox(height: 12),
-                          BigButton(
-                            label: l10n.btnViewPantry,
-                            icon: Icons.inventory_2_outlined,
-                            isPrimary: false,
+                          const SizedBox(height: 6),
+                          // Leaving the flow is the least likely next step:
+                          // a plain link, not a third button.
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              foregroundColor: AppTheme.textPrimary,
+                            ),
+                            icon: const Icon(Icons.inventory_2_outlined, size: 24),
+                            label: Text(
+                              l10n.btnViewPantry,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
                             onPressed: () {
                               ref.read(addProductControllerProvider.notifier).reset();
                               context.go('/pantry');
@@ -191,15 +213,15 @@ class _SummaryLine extends StatelessWidget {
           children: [
             TextSpan(
               text: '$label: ',
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+              style: const TextStyle(fontWeight: FontWeight.w400, color: AppTheme.textSecondary),
             ),
             TextSpan(
               text: value,
-              style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+              style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
             ),
           ],
         ),
-        style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 17),
+        style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 16, height: 1.35),
       ),
     );
   }

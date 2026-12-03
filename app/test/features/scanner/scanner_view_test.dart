@@ -6,15 +6,11 @@ import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/features/scanner/presentation/scanner_view.dart';
 
 void main() {
-  Widget buildTestableScannerView({
-    required VoidCallback onManualFallback,
-    ScannerMode mode = ScannerMode.barcode,
-  }) {
+  Widget buildTestableScannerView({required VoidCallback onManualFallback}) {
     return MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: ScannerView(
-        mode: mode,
         onManualFallback: onManualFallback,
       ),
     );

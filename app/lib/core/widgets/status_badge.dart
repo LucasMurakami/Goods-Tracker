@@ -9,24 +9,14 @@ class StatusBadge extends StatelessWidget {
   final String label;
   final bool large;
 
-  const StatusBadge({
-    super.key,
-    required this.urgency,
-    required this.label,
-    this.large = false,
-  });
+  const StatusBadge({super.key, required this.urgency, required this.label, this.large = false});
 
   @override
   Widget build(BuildContext context) {
     final colors = ExpiryColors.of(urgency);
     return Container(
-      padding: large
-          ? const EdgeInsets.fromLTRB(10, 8, 14, 8)
-          : const EdgeInsets.fromLTRB(7, 4, 10, 4),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(large ? 12 : 8),
-      ),
+      padding: large ? const EdgeInsets.fromLTRB(10, 8, 14, 8) : const EdgeInsets.fromLTRB(7, 4, 10, 4),
+      decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(large ? 12 : 8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -29,8 +29,7 @@ enum CameraFlowState {
 /// Extensions on [CameraFlowState] for expressive state queries.
 extension CameraFlowStateX on CameraFlowState {
   bool get isIdle => this == CameraFlowState.idle;
-  bool get isInitializing =>
-      this == CameraFlowState.initializing || this == CameraFlowState.initializingTakingLonger;
+  bool get isInitializing => this == CameraFlowState.initializing || this == CameraFlowState.initializingTakingLonger;
   bool get isScanning => this == CameraFlowState.scanning;
   bool get isStabilizing => this == CameraFlowState.stabilizing;
   bool get isDetected => this == CameraFlowState.detected;
@@ -38,13 +37,10 @@ extension CameraFlowStateX on CameraFlowState {
 
   /// True when the camera hardware preview is active and visible.
   bool get isLivePreview =>
-      this == CameraFlowState.scanning ||
-      this == CameraFlowState.stabilizing ||
-      this == CameraFlowState.detected;
+      this == CameraFlowState.scanning || this == CameraFlowState.stabilizing || this == CameraFlowState.detected;
 
   /// True when camera image frames should be fed to MLKit detectors.
-  bool get canProcessFrames =>
-      this == CameraFlowState.scanning || this == CameraFlowState.stabilizing;
+  bool get canProcessFrames => this == CameraFlowState.scanning || this == CameraFlowState.stabilizing;
 }
 
 /// Represents the progressive guidance levels during active scanning.

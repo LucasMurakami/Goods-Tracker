@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/widgets/app_back_button.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 
 class SettingsController extends Notifier<TimeOfDay> {
@@ -31,8 +33,7 @@ class SettingsController extends Notifier<TimeOfDay> {
   }
 }
 
-final settingsControllerProvider =
-    NotifierProvider<SettingsController, TimeOfDay>(SettingsController.new);
+final settingsControllerProvider = NotifierProvider<SettingsController, TimeOfDay>(SettingsController.new);
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -51,10 +52,7 @@ class SettingsScreen extends ConsumerWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(l10n.settingsPermissionTitle),
-          content: Text(
-            l10n.settingsPermissionMessage,
-            style: const TextStyle(fontSize: 18),
-          ),
+          content: Text(l10n.settingsPermissionMessage, style: const TextStyle(fontSize: 18)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -90,10 +88,10 @@ class SettingsScreen extends ConsumerWidget {
         leading: const AppBackButton(fallbackRoute: '/pantry'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           ListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             leading: Icon(Icons.notifications_active_outlined, size: 36, color: theme.colorScheme.primary),
             title: Text(l10n.settingsNotificationTime, style: theme.textTheme.titleMedium),
             subtitle: Text(
@@ -118,73 +116,93 @@ class SettingsScreen extends ConsumerWidget {
               }
             },
           ),
-          const Divider(height: 36),
-          Text(l10n.settingsViewModeTitle, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 6),
-          Text(
-            l10n.settingsViewModeSubtitle,
-            style: TextStyle(fontSize: 15, color: Colors.grey.shade700),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            margin: EdgeInsets.zero,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Colors.grey.shade300),
-            ),
-            child: RadioGroup<String>(
-              groupValue: viewMode,
-              onChanged: (val) {
-                if (val != null) {
-                  ref.read(pantryViewModeProvider.notifier).setViewMode(val);
-                }
-              },
-              child: Column(
-                children: [
-                  RadioListTile<String>(
-                    title: Text(l10n.settingsViewModeList, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                    subtitle: Text(l10n.settingsViewModeListDesc, style: const TextStyle(fontSize: 14)),
-                    value: 'list',
-                  ),
-                  const Divider(height: 1),
-                  RadioListTile<String>(
-                    title: Text(l10n.settingsViewModeGrid, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                    subtitle: Text(l10n.settingsViewModeGridDesc, style: const TextStyle(fontSize: 14)),
-                    value: 'grid',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const Divider(height: 36),
-          Text(l10n.settingsAbout, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          const Text(
-            'Versão 0.1.0 (MVP)',
-            style: TextStyle(fontSize: 16, color: Colors.grey),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            l10n.settingsAboutDescription,
-            style: theme.textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: Row(
+          const SectionBand(),
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.info_outline, size: 28, color: Colors.black87),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    l10n.settingsCredits,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                Text(l10n.settingsViewModeTitle, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.settingsViewModeSubtitle,
+                  style: const TextStyle(fontSize: 15, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  child: RadioGroup<String>(
+                    groupValue: viewMode,
+                    onChanged: (val) {
+                      if (val != null) {
+                        ref.read(pantryViewModeProvider.notifier).setViewMode(val);
+                      }
+                    },
+                    child: Column(
+                      children: [
+                        RadioListTile<String>(
+                          title: Text(
+                            l10n.settingsViewModeList,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                          ),
+                          subtitle: Text(l10n.settingsViewModeListDesc, style: const TextStyle(fontSize: 14)),
+                          value: 'list',
+                        ),
+                        const Divider(height: 1),
+                        RadioListTile<String>(
+                          title: Text(
+                            l10n.settingsViewModeGrid,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                          ),
+                          subtitle: Text(l10n.settingsViewModeGridDesc, style: const TextStyle(fontSize: 14)),
+                          value: 'grid',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const SectionBand(),
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.settingsAbout, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text('Versão 0.1.0 (MVP)', style: TextStyle(fontSize: 16, color: AppTheme.textSecondary)),
+                const SizedBox(height: 12),
+                Text(l10n.settingsAboutDescription, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, size: 28, color: Colors.black87),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.settingsCredits,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

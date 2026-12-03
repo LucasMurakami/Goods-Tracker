@@ -64,22 +64,12 @@ class ExpiryCountdown extends StatelessWidget {
   final String? categoryKey;
   final double size;
 
-  const ExpiryCountdown({
-    super.key,
-    required this.expiry,
-    required this.now,
-    this.categoryKey,
-    this.size = 64,
-  });
+  const ExpiryCountdown({super.key, required this.expiry, required this.now, this.categoryKey, this.size = 64});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final urgency = ExpiryStatus.calculateUrgency(
-      today: now,
-      expirationDate: expiry,
-      categoryKey: categoryKey,
-    );
+    final urgency = ExpiryStatus.calculateUrgency(today: now, expirationDate: expiry, categoryKey: categoryKey);
     final colors = ExpiryColors.of(urgency);
 
     Widget top;
@@ -117,10 +107,7 @@ class ExpiryCountdown extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(14)),
         padding: const EdgeInsets.all(4),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -149,12 +136,7 @@ class ExpiryCountdown extends StatelessWidget {
   }
 
   Widget _word(String text, Color color) => Text(
-        text,
-        style: TextStyle(
-          fontFamily: AppTheme.fontFamily,
-          fontSize: 15,
-          fontWeight: FontWeight.w900,
-          color: color,
-        ),
-      );
+    text,
+    style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 15, fontWeight: FontWeight.w900, color: color),
+  );
 }

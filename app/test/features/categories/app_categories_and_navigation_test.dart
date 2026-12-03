@@ -58,14 +58,14 @@ void main() {
       final router = GoRouter(
         initialLocation: '/first',
         routes: [
-          GoRoute(path: '/first', builder: (_, _) => const Scaffold(body: Text('First Page'))),
+          GoRoute(
+            path: '/first',
+            builder: (_, _) => const Scaffold(body: Text('First Page')),
+          ),
           GoRoute(
             path: '/second',
             builder: (_, _) => const Scaffold(
-              appBar: PreferredSize(
-                preferredSize: Size.fromHeight(56),
-                child: AppBackButton(),
-              ),
+              appBar: PreferredSize(preferredSize: Size.fromHeight(56), child: AppBackButton()),
               body: Text('Second Page'),
             ),
           ),
@@ -100,7 +100,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/orphan',
         routes: [
-          GoRoute(path: '/home', builder: (_, _) => const Scaffold(body: Text('Home Page'))),
+          GoRoute(
+            path: '/home',
+            builder: (_, _) => const Scaffold(body: Text('Home Page')),
+          ),
           GoRoute(
             path: '/orphan',
             builder: (_, _) => const Scaffold(
@@ -138,7 +141,10 @@ void main() {
       final router = GoRouter(
         initialLocation: '/add/info',
         routes: [
-          GoRoute(path: '/pantry', builder: (_, _) => const Scaffold(body: Text('Pantry Screen'))),
+          GoRoute(
+            path: '/pantry',
+            builder: (_, _) => const Scaffold(body: Text('Pantry Screen')),
+          ),
           GoRoute(path: '/add/info', builder: (_, _) => const StepProductInfoScreen()),
         ],
       );
@@ -182,11 +188,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: ScannerView(
-              isActive: false,
-              mode: ScannerMode.barcode,
-              onManualFallback: () {},
-            ),
+            body: ScannerView(isActive: false, onManualFallback: () {}),
           ),
         ),
       );
@@ -206,18 +208,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: CategorySelectorCard(
-              categoryKey: 'hygiene',
-              label: 'Categoria',
-              onTap: () => tapped = true,
-            ),
+            body: CategorySelectorCard(categoryKey: 'hygiene', label: 'Categoria', onTap: () => tapped = true),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Higiene e limpeza'), findsOneWidget);
-      expect(find.text('CATEGORIA'), findsOneWidget);
+      expect(find.text('Categoria'), findsOneWidget);
       expect(find.text('Alterar'), findsOneWidget);
 
       await tester.tap(find.text('Alterar'));
@@ -258,7 +256,11 @@ void main() {
 
       // Bottom sheet is displayed with categories
       expect(find.text('Categoria do Produto'), findsOneWidget);
-      expect(find.text('Selecionada: Laticínios e ovos'), findsOneWidget);
+      // The current category is marked in the list itself (check icon).
+      expect(
+        find.descendant(of: find.byType(CategorySelectionSheet), matching: find.byIcon(Icons.check_circle_rounded)),
+        findsOneWidget,
+      );
       // 'Todos' should NOT be present in registration mode
       expect(find.text('Todos'), findsNothing);
 
@@ -273,7 +275,9 @@ void main() {
       expect(find.byType(CategorySelectionSheet), findsNothing);
     });
 
-    testWidgets('StepProductInfoScreen updates category via unified CategorySelectorCard and CategorySelectionSheet', (tester) async {
+    testWidgets('StepProductInfoScreen updates category via unified CategorySelectorCard and CategorySelectionSheet', (
+      tester,
+    ) async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 

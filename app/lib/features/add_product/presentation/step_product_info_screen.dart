@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/services/image_picker_service.dart';
@@ -30,10 +31,7 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
   Future<void> _pickPhoto() async {
     final imageService = ref.read(imagePickerServiceProvider);
     final draft = ref.read(addProductControllerProvider);
-    final photo = await imageService.pickOrTakePhoto(
-      context: context,
-      allowRemove: draft.photoPath != null,
-    );
+    final photo = await imageService.pickOrTakePhoto(context: context, allowRemove: draft.photoPath != null);
     if (photo != null) {
       if (photo.isEmpty) {
         ref.read(addProductControllerProvider.notifier).setPhotoPath(null);
@@ -112,10 +110,11 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
     final draft = ref.watch(addProductControllerProvider);
 
     if (!_isEditing && draft.name.trim().isNotEmpty) {
-      // Confirmation view (AC2.5 & AC7.2)
+      // Confirmation view (AC2.5 & AC7.2): the product as the store knows it,
+      // big, with the two ways to fix it underneath.
       return StepScaffold(
-        title: AppLocalizations.of(context).productConfirmTitle,
-        subtitle: AppLocalizations.of(context).productConfirmSubtitle,
+        title: l10n.productConfirmTitle,
+        subtitle: l10n.productConfirmSubtitle,
         step: 1,
         fallbackRoute: '/add',
         onClose: _handleClose,
@@ -126,191 +125,38 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Product identity card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            _ProductHero(draft: draft, onPhotoTap: _pickPhoto),
+            if (draft.lastPriceCents != null && draft.lastPriceDate != null) ...[
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  GestureDetector(
-                    onTap: _pickPhoto,
-                    child: Stack(
-                      children: [
-                        ProductThumb(
-                          imageUrl: draft.imageUrl,
-                          photoPath: draft.photoPath,
-                          categoryKey: draft.categoryKey,
-                          size: 76,
-                          borderRadius: 8,
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: AppTheme.carbonBlack,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.5),
-                            ),
-                            child: const Icon(Icons.camera_alt, size: 12, color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
+                  const Icon(Icons.history_rounded, color: AppTheme.statusAttention, size: 22),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          draft.name,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.carbonBlack,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (draft.brand != null && draft.brand!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            draft.brand!,
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (draft.quantityLabel != null && draft.quantityLabel!.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.surfaceBackground,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                                ),
-                                child: Text(
-                                  draft.quantityLabel!,
-                                  style: const TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.carbonBlack,
-                                  ),
-                                ),
-                              ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppCategories.colorFor(draft.categoryKey).withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: AppCategories.colorFor(draft.categoryKey).withValues(alpha: 0.3),
-                                  width: 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    AppCategories.iconFor(draft.categoryKey),
-                                    size: 14,
-                                    color: AppCategories.colorFor(draft.categoryKey),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    AppCategories.labelFor(draft.categoryKey),
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.fontFamily,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppCategories.colorFor(draft.categoryKey),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: Text(
+                      'Última vez: R\$ ${(draft.lastPriceCents! / 100).toStringAsFixed(2).replaceAll('.', ',')} em ${draft.lastPriceDate!.day.toString().padLeft(2, '0')}/${draft.lastPriceDate!.month.toString().padLeft(2, '0')}',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.statusAttention,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-
-            // Last price hint (AC7.2)
-            if (draft.lastPriceCents != null && draft.lastPriceDate != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.statusAttentionBg,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.statusAttention.withValues(alpha: 0.4), width: 1.0),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.history, color: AppTheme.statusAttention, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Última vez: R\$ ${(draft.lastPriceCents! / 100).toStringAsFixed(2).replaceAll('.', ',')} em ${draft.lastPriceDate!.day.toString().padLeft(2, '0')}/${draft.lastPriceDate!.month.toString().padLeft(2, '0')}',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.statusAttention,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Category selector
+            ],
+            formSectionGap,
             CategorySelectorCard(
               categoryKey: draft.categoryKey,
               label: l10n.categoryLabel,
               onTap: () => _openCategorySheet(context, draft.categoryKey),
             ),
-            const SizedBox(height: 20),
-
-            // Edit button
-            OutlinedButton.icon(
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(
-                l10n.btnCorrect,
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                foregroundColor: AppTheme.carbonBlack,
-                side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: () {
+            formSectionGap,
+            _QuietAction(
+              icon: Icons.edit_outlined,
+              label: 'Corrigir nome ou marca',
+              onTap: () {
                 setState(() {
                   _isEditing = true;
                   _nameController.text = draft.name;
@@ -319,34 +165,22 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
               },
             ),
             const SizedBox(height: 10),
-            // Photo picker button
-            OutlinedButton.icon(
-              icon: Icon(
-                draft.photoPath != null ? Icons.photo_camera_back_outlined : Icons.add_a_photo_outlined,
-                size: 18,
+            _QuietAction(
+              icon: draft.photoPath != null ? Icons.photo_camera_back_outlined : Icons.add_a_photo_outlined,
+              // "(opcional)" is implied by its place under the main choice.
+              label: (draft.photoPath != null ? l10n.productPhotoChange : l10n.productPhotoAdd).replaceAll(
+                ' (opcional)',
+                '',
               ),
-              label: Text(
-                draft.photoPath != null ? AppLocalizations.of(context).productPhotoChange : AppLocalizations.of(context).productPhotoAdd,
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                foregroundColor: AppTheme.textSecondary,
-                side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onPressed: _pickPhoto,
+              onTap: _pickPhoto,
             ),
           ],
         ),
       );
     }
 
-    // Manual input / Edit view
+    // Manual input / Edit view: name first (the only thing required), then
+    // the optional extras in order of usefulness.
     final canContinue = _nameController.text.trim().isNotEmpty;
     return StepScaffold(
       title: l10n.stepProductTitle,
@@ -358,201 +192,255 @@ class _StepProductInfoScreenState extends ConsumerState<StepProductInfoScreen> {
       primaryActionLabel: l10n.btnContinue,
       primaryActionHint: l10n.stepProductHint,
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Optional product photo picker card
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.surfaceCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-            ),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: _pickPhoto,
-                  child: Stack(
-                    children: [
-                      ProductThumb(
-                        imageUrl: draft.imageUrl,
-                        photoPath: draft.photoPath,
-                        categoryKey: draft.categoryKey,
-                        size: 56,
-                        borderRadius: 8,
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.carbonBlack,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1),
-                          ),
-                          child: const Icon(Icons.camera_alt, size: 11, color: Colors.white),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        draft.photoPath != null ? AppLocalizations.of(context).productPhotoAdded : AppLocalizations.of(context).productPhotoOptional,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.carbonBlack,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        draft.photoPath != null ? 'Toque para alterar ou remover' : 'Tire uma foto ou escolha da galeria',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: _pickPhoto,
-                  child: Text(
-                    draft.photoPath != null ? 'Alterar' : '+ Foto',
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
+          FormSection(
+            title: l10n.productNameLabel,
+            child: TextField(
+              controller: _nameController,
+              autofocus: _nameController.text.isEmpty,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) {
+                if (_nameController.text.trim().isNotEmpty) _continueFromManual();
+              },
+              style: _inputStyle,
+              decoration: InputDecoration(hintText: l10n.productNameHint),
+              onChanged: (text) {
+                _suggestCategory(text);
+                setState(() {});
+              },
             ),
           ),
-          const SizedBox(height: 18),
-          Text(
-            l10n.productNameLabel.toUpperCase(),
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-              color: AppTheme.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _nameController,
-            autofocus: _nameController.text.isEmpty,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) {
-              if (_nameController.text.trim().isNotEmpty) _continueFromManual();
-            },
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.carbonBlack,
-            ),
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context).productNameHint,
-              hintStyle: const TextStyle(color: AppTheme.textMuted, fontWeight: FontWeight.normal),
-              filled: true,
-              fillColor: AppTheme.surfaceCard,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-            onChanged: (text) {
-              _suggestCategory(text);
-              setState(() {});
-            },
-          ),
-          const SizedBox(height: 18),
-          Text(
-            l10n.productBrandLabel.toUpperCase(),
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-              color: AppTheme.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _brandController,
-            textCapitalization: TextCapitalization.words,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.carbonBlack,
-            ),
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context).productBrandHint,
-              hintStyle: const TextStyle(color: AppTheme.textMuted, fontWeight: FontWeight.normal),
-              filled: true,
-              fillColor: AppTheme.surfaceCard,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 24),
+          formSectionGap,
           CategorySelectorCard(
             categoryKey: draft.categoryKey,
             label: l10n.categoryLabel,
+            helperText: _categoryWasGuessed ? l10n.categorySuggested : null,
             onTap: () => _openCategorySheet(context, draft.categoryKey),
           ),
-          if (_categoryWasGuessed)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.auto_awesome_rounded, size: 18, color: AppTheme.textSecondary),
-                  const SizedBox(width: 6),
+          formSectionGap,
+          FormSection(
+            title: l10n.productBrandLabel,
+            child: TextField(
+              controller: _brandController,
+              textCapitalization: TextCapitalization.words,
+              style: _inputStyle,
+              decoration: InputDecoration(hintText: l10n.productBrandHint),
+            ),
+          ),
+          formSectionGap,
+          FormSection(
+            title: l10n.productPhotoOptional,
+            child: _PhotoPickerRow(
+              draft: draft,
+              onTap: _pickPhoto,
+              title: draft.photoPath != null ? l10n.productPhotoAdded : 'Tire uma foto ou escolha da galeria',
+              action: draft.photoPath != null ? 'Alterar' : 'Adicionar',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _inputStyle = TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 18, color: AppTheme.textPrimary);
+
+/// The product as it will appear in the pantry: photo, name, brand, size.
+class _ProductHero extends StatelessWidget {
+  final AddProductDraft draft;
+  final VoidCallback onPhotoTap;
+
+  const _ProductHero({required this.draft, required this.onPhotoTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = draft.brand?.trim() ?? '';
+    final size = draft.quantityLabel?.trim() ?? '';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppTheme.surfaceSunken, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        children: [
+          _ThumbWithCamera(draft: draft, size: 88, onTap: onPhotoTap),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  draft.name,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                if (brand.isNotEmpty || size.isNotEmpty) ...[
+                  const SizedBox(height: 6),
                   Text(
-                    l10n.categorySuggested,
+                    [brand, size].where((p) => p.isNotEmpty).join(' · '),
                     style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 17,
+                      height: 1.3,
                       color: AppTheme.textSecondary,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _ThumbWithCamera extends StatelessWidget {
+  final AddProductDraft draft;
+  final double size;
+  final VoidCallback onTap;
+
+  const _ThumbWithCamera({required this.draft, required this.size, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ProductThumb(
+            imageUrl: draft.imageUrl,
+            photoPath: draft.photoPath,
+            categoryKey: draft.categoryKey,
+            size: size,
+            borderRadius: 16,
+          ),
+          Positioned(
+            bottom: -4,
+            right: -4,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppTheme.carbonBlack,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Grey row that opens the camera / gallery picker for the product photo.
+class _PhotoPickerRow extends StatelessWidget {
+  final AddProductDraft draft;
+  final VoidCallback onTap;
+  final String title;
+  final String action;
+
+  const _PhotoPickerRow({required this.draft, required this.onTap, required this.title, required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.surfaceCardTinted,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Row(
+            children: [
+              ProductThumb(
+                imageUrl: draft.imageUrl,
+                photoPath: draft.photoPath,
+                categoryKey: draft.categoryKey,
+                size: 56,
+                borderRadius: 12,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 16,
+                    height: 1.3,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  action,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.brandRed,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Secondary fix-it action: grey, full width, icon + label on the left, so it
+/// reads as an option and never as a second "continue" button.
+class _QuietAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _QuietAction({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.surfaceCardTinted,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, size: 24, color: AppTheme.textPrimary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 26, color: AppTheme.textSecondary),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

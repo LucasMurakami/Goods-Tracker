@@ -6,6 +6,7 @@ import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
 import 'package:dispensa_livre/core/widgets/expiry_display.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/core/widgets/product_thumb.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
@@ -50,7 +51,7 @@ class AlertsScreen extends ConsumerWidget {
     final itemsAsync = ref.watch(allActivePantryItemsStreamProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.surfaceSunken,
+      backgroundColor: AppTheme.surfaceCard,
       appBar: AppBar(
         backgroundColor: AppTheme.surfaceCard,
         title: Semantics(
@@ -62,7 +63,6 @@ class AlertsScreen extends ConsumerWidget {
               fontWeight: FontWeight.w800,
               fontSize: 28,
               color: AppTheme.carbonBlack,
-              letterSpacing: -0.5,
             ),
           ),
         ),
@@ -115,45 +115,25 @@ class AlertsScreen extends ConsumerWidget {
             return _EmptyAlerts(l10n: l10n);
           }
 
+          List<Widget> group(String title, ExpiryUrgency urgency, List<PantryItemWithProduct> list) => [
+            const SectionBand(),
+            _SectionHeader(title: title, count: list.length, colors: ExpiryColors.of(urgency)),
+            for (var i = 0; i < list.length; i++) ...[
+              if (i > 0) const Divider(height: 1, thickness: 1, indent: 92, color: AppTheme.borderHairline),
+              _AlertTile(entry: list[i], now: now),
+            ],
+          ];
+
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  _Summary(
-                    expired: expired.length,
-                    urgent: urgent.length,
-                    attention: attention.length,
-                    l10n: l10n,
-                  ),
-                  if (expired.isNotEmpty) ...[
-                    _SectionHeader(
-                      title: l10n.alertsGroupExpired,
-                      count: expired.length,
-                      color: AppTheme.statusExpired,
-                      icon: Icons.error_rounded,
-                    ),
-                    for (final i in expired) _AlertTile(entry: i, now: now),
-                  ],
-                  if (urgent.isNotEmpty) ...[
-                    _SectionHeader(
-                      title: l10n.alertsGroupUrgent,
-                      count: urgent.length,
-                      color: AppTheme.statusUrgent,
-                      icon: Icons.warning_amber_rounded,
-                    ),
-                    for (final i in urgent) _AlertTile(entry: i, now: now),
-                  ],
-                  if (attention.isNotEmpty) ...[
-                    _SectionHeader(
-                      title: l10n.alertsGroupAttention,
-                      count: attention.length,
-                      color: AppTheme.statusAttention,
-                      icon: Icons.schedule_rounded,
-                    ),
-                    for (final i in attention) _AlertTile(entry: i, now: now),
-                  ],
+                  _Summary(expired: expired.length, urgent: urgent.length, attention: attention.length, l10n: l10n),
+                  if (expired.isNotEmpty) ...group(l10n.alertsGroupExpired, ExpiryUrgency.expired, expired),
+                  if (urgent.isNotEmpty) ...group(l10n.alertsGroupUrgent, ExpiryUrgency.urgent, urgent),
+                  if (attention.isNotEmpty) ...group(l10n.alertsGroupAttention, ExpiryUrgency.attention, attention),
                 ],
               ),
             ),
@@ -220,19 +200,23 @@ class _Summary extends StatelessWidget {
   final int attention;
   final AppLocalizations l10n;
 
-  const _Summary({
-    required this.expired,
-    required this.urgent,
-    required this.attention,
-    required this.l10n,
-  });
+  const _Summary({required this.expired, required this.urgent, required this.attention, required this.l10n});
 
   @override
   Widget build(BuildContext context) {
-    Widget metric(String label, int count, Color color) => Expanded(
-          child: Semantics(
-            label: '$count $label',
-            excludeSemantics: true,
+    Widget tile(String label, int count, ExpiryUrgency urgency) {
+      final colors = ExpiryColors.of(urgency);
+      final active = count > 0;
+      return Expanded(
+        child: Semantics(
+          label: '$count $label',
+          excludeSemantics: true,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            decoration: BoxDecoration(
+              color: active ? colors.background : AppTheme.surfaceSunken,
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: Column(
               children: [
                 Text(
@@ -241,41 +225,39 @@ class _Summary extends StatelessWidget {
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
-                    color: count > 0 ? color : AppTheme.textMuted,
+                    height: 1.1,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: active ? colors.foreground : AppTheme.textMuted,
                   ),
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.textSecondary,
+                      color: active ? colors.foreground : AppTheme.textSecondary,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        );
+        ),
+      );
+    }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-      margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCard,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderHairline),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Row(
         children: [
-          metric(l10n.alertsCountExpired, expired, AppTheme.statusExpired),
-          Container(width: 1, height: 36, color: AppTheme.borderHairline),
-          metric(l10n.alertsCountUrgent, urgent, AppTheme.statusUrgent),
-          Container(width: 1, height: 36, color: AppTheme.borderHairline),
-          metric(l10n.alertsCountAttention, attention, AppTheme.statusAttention),
+          tile(l10n.alertsCountExpired, expired, ExpiryUrgency.expired),
+          const SizedBox(width: 8),
+          tile(l10n.alertsCountUrgent, urgent, ExpiryUrgency.urgent),
+          const SizedBox(width: 8),
+          tile(l10n.alertsCountAttention, attention, ExpiryUrgency.attention),
         ],
       ),
     );
@@ -285,29 +267,32 @@ class _Summary extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final int count;
-  final Color color;
-  final IconData icon;
+  final ExpiryColors colors;
 
-  const _SectionHeader({required this.title, required this.count, required this.color, required this.icon});
+  const _SectionHeader({required this.title, required this.count, required this.colors});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
       child: Semantics(
         header: true,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 26),
-            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(colors.icon, color: colors.foreground, size: 26),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 '$title ($count)',
-                style: TextStyle(
+                style: const TextStyle(
                   fontFamily: AppTheme.fontFamily,
-                  fontSize: 20,
+                  fontSize: 21,
                   fontWeight: FontWeight.w800,
-                  color: color,
+                  color: AppTheme.textPrimary,
                 ),
               ),
             ),
@@ -336,97 +321,89 @@ class _AlertTile extends StatelessWidget {
     );
     final colors = ExpiryColors.of(urgency);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppTheme.surfaceCard,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTheme.borderHairline),
-        ),
-        child: InkWell(
-          onTap: () => context.push('/pantry/item/${item.id}'),
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                ProductThumb(
-                  imageUrl: entry.product.imageUrl,
-                  photoPath: entry.product.photoPath,
-                  categoryKey: entry.product.categoryKey,
-                  size: 64,
-                  borderRadius: 14,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.product.name,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.carbonBlack,
-                          height: 1.2,
+    return Material(
+      color: AppTheme.surfaceCard,
+      child: InkWell(
+        onTap: () => context.push('/pantry/item/${item.id}'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Row(
+            children: [
+              ProductThumb(
+                imageUrl: entry.product.imageUrl,
+                photoPath: entry.product.photoPath,
+                categoryKey: entry.product.categoryKey,
+                size: 64,
+                borderRadius: 14,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.product.name,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.carbonBlack,
+                        height: 1.2,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(colors.icon, size: 19, color: colors.foreground),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Icon(colors.icon, size: 19, color: colors.foreground),
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              [
-                                ExpiryText.status(l10n, now, expiry),
-                                if (expiry != null) DateFormat('dd/MM').format(expiry),
-                              ].join(' • '),
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: colors.foreground,
-                              ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            [
+                              ExpiryText.status(l10n, now, expiry),
+                              if (expiry != null) DateFormat('dd/MM').format(expiry),
+                            ].join(' • '),
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: colors.foreground,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(AlertsScreen.locationIcon(item.location), size: 17, color: AppTheme.textSecondary),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              '${AlertsScreen.locationName(item.location, l10n)} • ${l10n.unitCount(item.quantity)}',
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(AlertsScreen.locationIcon(item.location), size: 17, color: AppTheme.textSecondary),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            '${AlertsScreen.locationName(item.location, l10n)} • ${l10n.unitCount(item.quantity)}',
+                            style: const TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                              color: AppTheme.textSecondary,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right_rounded, size: 30, color: AppTheme.textMuted),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded, size: 30, color: AppTheme.textMuted),
+            ],
           ),
         ),
       ),

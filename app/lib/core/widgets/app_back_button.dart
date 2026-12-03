@@ -9,17 +9,11 @@ class AppBackButton extends StatelessWidget {
   final String? fallbackRoute;
   final Color? color;
   final double size;
+
   /// Defaults to the localized "Voltar".
   final String? tooltip;
 
-  const AppBackButton({
-    super.key,
-    this.onPressed,
-    this.fallbackRoute,
-    this.color,
-    this.size = 28,
-    this.tooltip,
-  });
+  const AppBackButton({super.key, this.onPressed, this.fallbackRoute, this.color, this.size = 28, this.tooltip});
 
   /// Universal backwards navigation helper.
   /// Follows the path backwards like a browser back button,

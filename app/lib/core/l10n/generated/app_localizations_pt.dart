@@ -150,9 +150,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get btnScanBarcode => 'Escanear código de barras';
 
   @override
-  String get btnScanExpiry => 'Escanear validade';
-
-  @override
   String get btnAddAnother => 'Adicionar outro';
 
   @override
@@ -178,9 +175,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scannerHintBarcode => 'Aponte a câmera para o código de barras';
-
-  @override
-  String get scannerHintExpiry => 'Aponte para a data de validade (VAL)';
 
   @override
   String get scannerNeedMoreLight => 'Ambiente escuro. Ligue a lanterna.';
@@ -806,20 +800,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get datePickerYear => 'Ano';
 
   @override
-  String datePickerIncrease(String part) {
-    return 'Aumentar $part';
-  }
+  String get datePickerChoose => 'Ou toque na data da embalagem';
 
   @override
-  String datePickerDecrease(String part) {
-    return 'Diminuir $part';
-  }
+  String get datePickerQuickTitle => 'Atalhos';
 
   @override
-  String get datePickerChoose => 'Escolher a data';
-
-  @override
-  String get datePickerQuickTitle => 'Ou toque num atalho';
+  String get datePickerQuickHelper =>
+      'Para frutas, verduras e o que não tem data impressa';
 
   @override
   String get datePresetWeek => '+7 dias';
@@ -837,7 +825,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get datePresetSixMonths => '+6 meses';
 
   @override
-  String get datePresetYear => '+1 ano';
+  String get datePresetNoExpiry => 'Sem validade';
 
   @override
   String relativeExpired(int days) {
@@ -906,19 +894,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get stepExpirySubtitle =>
-      'Fotografe a data da embalagem ou escolha abaixo.';
+      'Toque num atalho ou no mês e dia impressos na embalagem.';
 
   @override
   String get stepExpiryHint =>
-      'Escolha a data ou marque \"sem validade\" para continuar';
-
-  @override
-  String get stepExpiryUnclear =>
-      'Não temos certeza da data que a câmera leu. Confira abaixo e corrija se precisar.';
-
-  @override
-  String get stepExpiryScanned =>
-      'Data lida pela câmera. Confira se está certa.';
+      'Escolha a data ou toque em \"Sem validade\" para continuar';
 
   @override
   String get stepDetailsTitle => 'Quantos e onde?';
@@ -1052,15 +1032,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get quantityLabelHint => 'Ex: 330 ml, 6 latas, 1 pacote...';
 
   @override
-  String get scannerOcrNoText =>
-      'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.';
-
-  @override
-  String scannerOcrReadText(String text) {
-    return 'Texto lido: \"$text\". Tente afastar um pouco para melhor foco ou digite manualmente.';
-  }
-
-  @override
   String get settingsPermissionTitle => 'Lembretes de Validade';
 
   @override
@@ -1128,4 +1099,163 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get reminderCheckInBody =>
       'Abra o Dispensa Livre para conferir a validade dos seus produtos.';
+
+  @override
+  String get receiptEntryTitle => 'Ler nota fiscal';
+
+  @override
+  String get receiptBannerTitle => 'Fez compras?';
+
+  @override
+  String get receiptBannerBody =>
+      'Leia o QR Code da nota fiscal e guarde tudo de uma vez.';
+
+  @override
+  String get receiptBannerAction => 'Ler nota';
+
+  @override
+  String get receiptScanHint =>
+      'Aponte para o QR Code quadrado no fim da nota fiscal';
+
+  @override
+  String get receiptPasteLink => 'Colar link da nota';
+
+  @override
+  String get receiptPasteTitle => 'Colar o link da nota';
+
+  @override
+  String get receiptPasteSubtitle =>
+      'Copie o endereço que aparece embaixo do QR Code ou no e-mail da compra.';
+
+  @override
+  String get receiptPasteHint => 'https://www.sefaz...';
+
+  @override
+  String get receiptPasteSubmit => 'Buscar nota';
+
+  @override
+  String get receiptPasteInvalid =>
+      'Esse link não é de uma nota fiscal. Confira se copiou o endereço inteiro.';
+
+  @override
+  String get receiptNotAReceipt =>
+      'Esse código não é de nota fiscal. Procure o QR Code quadrado no fim do cupom.';
+
+  @override
+  String get receiptLoadingTitle => 'Buscando sua nota…';
+
+  @override
+  String get receiptLoadingBody =>
+      'Estamos pegando a lista de produtos no site da Fazenda do seu estado.';
+
+  @override
+  String get receiptErrorNetworkTitle => 'Não conseguimos abrir a nota';
+
+  @override
+  String get receiptErrorNetworkBody =>
+      'Confira se a internet está ligada e tente de novo. O site da Fazenda às vezes fica fora do ar.';
+
+  @override
+  String get receiptErrorUnreadableTitle => 'Não conseguimos ler os produtos';
+
+  @override
+  String get receiptErrorUnreadableBody =>
+      'O site da Fazenda mostrou esta nota de um jeito que ainda não sabemos ler. Você pode adicionar os produtos um por um.';
+
+  @override
+  String get receiptAddOneByOne => 'Adicionar um por um';
+
+  @override
+  String get receiptReviewTitle => 'Nota fiscal';
+
+  @override
+  String get receiptStoreUnknown => 'Sua compra';
+
+  @override
+  String receiptProductsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count produtos na nota',
+      one: '1 produto na nota',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get receiptReviewHint =>
+      'Desmarque o que não vai guardar. Toque para mudar.';
+
+  @override
+  String get receiptSaveShort => 'Guardar na dispensa';
+
+  @override
+  String get receiptNoExpiry => 'Sem validade';
+
+  @override
+  String get receiptSetExpiry => 'Pôr validade';
+
+  @override
+  String receiptExpiryOn(String date) {
+    return 'Vence $date';
+  }
+
+  @override
+  String receiptSaveButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Guardar $count produtos',
+      one: 'Guardar 1 produto',
+      zero: 'Nenhum produto marcado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String receiptSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pronto! $count produtos guardados na dispensa.',
+      one: 'Pronto! 1 produto guardado na dispensa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get receiptSaveError =>
+      'Não conseguimos guardar os produtos. Tente de novo.';
+
+  @override
+  String get receiptEditTitle => 'Editar produto';
+
+  @override
+  String get receiptEditName => 'Nome do produto';
+
+  @override
+  String get receiptEditDone => 'Pronto';
+
+  @override
+  String receiptPrintedAs(String text) {
+    return 'Na nota: $text';
+  }
+
+  @override
+  String receiptIncludeLabel(String name) {
+    return 'Guardar $name';
+  }
+
+  @override
+  String get receiptLeaveTitle => 'Sair sem guardar?';
+
+  @override
+  String get receiptLeaveMessage =>
+      'Os produtos desta nota ainda não foram guardados na dispensa.';
+
+  @override
+  String get receiptLeaveConfirm => 'Sair sem guardar';
+
+  @override
+  String get receiptLookingUp => 'Buscando nomes e fotos…';
 }

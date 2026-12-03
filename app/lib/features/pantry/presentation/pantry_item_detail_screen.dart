@@ -8,9 +8,10 @@ import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/services/image_picker_service.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
 import 'package:dispensa_livre/core/widgets/app_back_button.dart';
-import 'package:dispensa_livre/core/widgets/big_date_picker.dart';
 import 'package:dispensa_livre/core/widgets/confirm_dialog.dart';
 import 'package:dispensa_livre/core/widgets/expiry_display.dart';
+import 'package:dispensa_livre/core/widgets/expiry_picker_sheet.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/core/widgets/product_thumb.dart';
 import 'package:dispensa_livre/core/widgets/status_badge.dart';
 import 'package:dispensa_livre/core/widgets/undo_snackbar.dart';
@@ -27,10 +28,7 @@ import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dar
 class PantryItemDetailScreen extends ConsumerWidget {
   final int itemId;
 
-  const PantryItemDetailScreen({
-    super.key,
-    required this.itemId,
-  });
+  const PantryItemDetailScreen({super.key, required this.itemId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,16 +39,17 @@ class PantryItemDetailScreen extends ConsumerWidget {
     final match = itemsAsync.asData?.value.where((it) => it.item.id == itemId).firstOrNull;
 
     return Scaffold(
-      backgroundColor: AppTheme.surfaceSunken,
+      backgroundColor: AppTheme.surfaceCard,
       appBar: AppBar(
         backgroundColor: AppTheme.surfaceCard,
         leading: const AppBackButton(fallbackRoute: '/pantry'),
+        centerTitle: true,
         title: Text(
           l10n.detailTitle,
           style: const TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontWeight: FontWeight.w800,
-            fontSize: 22,
+            fontSize: 19,
             color: AppTheme.textPrimary,
           ),
         ),
@@ -84,11 +83,7 @@ class _Message extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 18,
-            color: AppTheme.textSecondary,
-          ),
+          style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 18, color: AppTheme.textSecondary),
         ),
       ),
     );
@@ -107,11 +102,7 @@ class _DetailBody extends ConsumerWidget {
     final item = entry.item;
     final prod = entry.product;
     final expiry = item.expirationDate;
-    final urgency = ExpiryStatus.calculateUrgency(
-      today: now,
-      expirationDate: expiry,
-      categoryKey: prod.categoryKey,
-    );
+    final urgency = ExpiryStatus.calculateUrgency(today: now, expirationDate: expiry, categoryKey: prod.categoryKey);
     final statusLabel = ExpiryText.status(l10n, now, expiry);
     final repo = ref.read(pantryRepositoryProvider);
     final dateFmt = DateFormat('dd/MM/yyyy');
@@ -123,96 +114,115 @@ class _DetailBody extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            padding: const EdgeInsets.only(bottom: 24),
             children: [
-              // 1. Who is this product?
-              _Section(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // 1. Who is this product? A big picture first, like a dish page.
+              SizedBox(
+                height: 180,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Column(
-                      children: [
-                        ProductThumb(
-                          imageUrl: prod.imageUrl,
-                          photoPath: prod.photoPath,
-                          categoryKey: prod.categoryKey,
-                          size: 88,
-                          borderRadius: 16,
-                        ),
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(88, 48),
-                            foregroundColor: AppTheme.textPrimary,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                          ),
-                          icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                          label: Text(
-                            l10n.detailChangePhoto,
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          onPressed: () async {
-                            final photo = await ref.read(imagePickerServiceProvider).pickOrTakePhoto(
-                                  context: context,
-                                  allowRemove: prod.photoPath != null,
-                                );
+                    ProductThumb(
+                      imageUrl: prod.imageUrl,
+                      photoPath: prod.photoPath,
+                      categoryKey: prod.categoryKey,
+                      size: double.infinity,
+                      borderRadius: 0,
+                    ),
+                    Positioned(
+                      right: 16,
+                      bottom: 16,
+                      child: Material(
+                        color: Colors.white,
+                        elevation: 2,
+                        shadowColor: Colors.black26,
+                        borderRadius: BorderRadius.circular(24),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: () async {
+                            final photo = await ref
+                                .read(imagePickerServiceProvider)
+                                .pickOrTakePhoto(context: context, allowRemove: prod.photoPath != null);
                             if (photo != null) {
                               await repo.updateProductPhoto(prod.id, photo.isEmpty ? null : photo);
                             }
                           },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              prod.name,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                                height: 1.2,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.photo_camera_outlined, size: 20, color: AppTheme.textPrimary),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n.detailChangePhoto,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            [
-                              if (prod.brand != null && prod.brand!.trim().isNotEmpty) prod.brand!.trim(),
-                              AppCategories.labelFor(prod.categoryKey),
-                            ].join(' • '),
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          StatusBadge(urgency: urgency, label: statusLabel, large: true),
-                        ],
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        prod.name,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (prod.brand != null && prod.brand!.trim().isNotEmpty) prod.brand!.trim(),
+                        AppCategories.labelFor(prod.categoryKey),
+                      ].join(' • '),
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    StatusBadge(urgency: urgency, label: statusLabel, large: true),
+                  ],
+                ),
+              ),
+              const SectionBand(),
 
               // 2. Expiry date — the whole card is one big tap target.
               _Section(
                 padding: EdgeInsets.zero,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => _showExpirySheet(context, ref, item.id, expiry, now),
+                  onTap: () => showExpiryPickerSheet(
+                    context,
+                    current: expiry,
+                    now: now,
+                    onSave: (date) => ref.read(pantryRepositoryProvider).updateExpirationDate(item.id, date),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -224,14 +234,21 @@ class _DetailBody extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _Label(l10n.detailExpiryTitle),
-                              const SizedBox(height: 2),
-                              Text(
-                                expiry != null ? dateFmt.format(expiry) : l10n.statusNoDate,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.textPrimary,
+                              const SizedBox(height: 4),
+                              // A date must never break across lines
+                              // ("02/12/202" + "6"): shrink it instead.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  expiry != null ? dateFmt.format(expiry) : l10n.statusNoDate,
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -243,7 +260,7 @@ class _DetailBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SectionBand(),
 
               // 3. Quantity with big − / + (spec AC5.4).
               _Section(
@@ -286,7 +303,7 @@ class _DetailBody extends ConsumerWidget {
                                 style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w400,
                                   color: AppTheme.textSecondary,
                                 ),
                               ),
@@ -308,7 +325,7 @@ class _DetailBody extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SectionBand(),
 
               // 4. Where it is stored.
               _Section(
@@ -319,27 +336,51 @@ class _DetailBody extends ConsumerWidget {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        _LocationTile(itemId: item.id, keyName: 'pantry', label: l10n.locationPantry, icon: Icons.shelves, current: item.location),
+                        _LocationTile(
+                          itemId: item.id,
+                          keyName: 'pantry',
+                          label: l10n.locationPantry,
+                          icon: Icons.shelves,
+                          current: item.location,
+                        ),
                         const SizedBox(width: 10),
-                        _LocationTile(itemId: item.id, keyName: 'fridge', label: l10n.locationFridge, icon: Icons.kitchen, current: item.location),
+                        _LocationTile(
+                          itemId: item.id,
+                          keyName: 'fridge',
+                          label: l10n.locationFridge,
+                          icon: Icons.kitchen,
+                          current: item.location,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        _LocationTile(itemId: item.id, keyName: 'freezer', label: l10n.locationFreezer, icon: Icons.ac_unit, current: item.location),
+                        _LocationTile(
+                          itemId: item.id,
+                          keyName: 'freezer',
+                          label: l10n.locationFreezer,
+                          icon: Icons.ac_unit,
+                          current: item.location,
+                        ),
                         const SizedBox(width: 10),
-                        _LocationTile(itemId: item.id, keyName: 'lavabo', label: l10n.locationLavabo, icon: Icons.clean_hands_outlined, current: item.location),
+                        _LocationTile(
+                          itemId: item.id,
+                          keyName: 'lavabo',
+                          label: l10n.locationLavabo,
+                          icon: Icons.clean_hands_outlined,
+                          current: item.location,
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SectionBand(),
 
               // 5. How much is left of an opened package.
               _FullnessSection(itemId: item.id, fullness: item.fullnessPercent, openedAt: item.openedAt),
-              const SizedBox(height: 12),
+              const SectionBand(),
 
               // 6. Reference info.
               _Section(
@@ -361,26 +402,30 @@ class _DetailBody extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SectionBand(),
 
               // 7. Same product, new purchase with another date.
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  foregroundColor: AppTheme.textPrimary,
-                  backgroundColor: AppTheme.surfaceCard,
-                  side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    foregroundColor: AppTheme.textPrimary,
+                    backgroundColor: AppTheme.surfaceCard,
+                    side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 24),
+                  label: Text(
+                    l10n.batchAddAnotherLong,
+                    style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  onPressed: () {
+                    ref.read(addProductControllerProvider.notifier).loadFromProduct(prod);
+                    context.push('/add/expiry');
+                  },
                 ),
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 24),
-                label: Text(
-                  l10n.batchAddAnotherLong,
-                  style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-                onPressed: () {
-                  ref.read(addProductControllerProvider.notifier).loadFromProduct(prod);
-                  context.push('/add/expiry');
-                },
               ),
               const SizedBox(height: 8),
 
@@ -419,10 +464,7 @@ class _DetailBody extends ConsumerWidget {
     final repo = ref.read(pantryRepositoryProvider);
     await FeedbackService.warning();
     await repo.softDeleteItem(entry.item.id);
-    undo.show(
-      message: l10n.itemRemovedSuccess,
-      onUndo: () => repo.undoStatus(entry.item.id),
-    );
+    undo.show(message: l10n.itemRemovedSuccess, onUndo: () => repo.undoStatus(entry.item.id));
     leave();
   }
 }
@@ -468,7 +510,7 @@ class _ActionBar extends ConsumerWidget {
                 style: const TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                   color: AppTheme.textSecondary,
                 ),
               ),
@@ -633,14 +675,10 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCard,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.borderHairline),
-      ),
-      child: child,
+    // Flat white block; sections are separated by grey bands, not borders.
+    return ColoredBox(
+      color: AppTheme.surfaceCard,
+      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -655,9 +693,10 @@ class _Label extends StatelessWidget {
       text,
       style: const TextStyle(
         fontFamily: AppTheme.fontFamily,
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
-        color: AppTheme.textSecondary,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: AppTheme.textPrimary,
+        height: 1.3,
       ),
     );
   }
@@ -672,10 +711,7 @@ class _ChangePill extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCardTinted,
-        borderRadius: BorderRadius.circular(24),
-      ),
+      decoration: BoxDecoration(color: AppTheme.surfaceCardTinted, borderRadius: BorderRadius.circular(24)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -805,7 +841,7 @@ class _InfoRow extends StatelessWidget {
             style: const TextStyle(
               fontFamily: AppTheme.fontFamily,
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w400,
               color: AppTheme.textSecondary,
             ),
           ),
@@ -834,12 +870,24 @@ class _FullnessOption {
 }
 
 List<_FullnessOption> _fullnessOptions(AppLocalizations l10n) => [
-      _FullnessOption(100, l10n.fullness100, l10n.fullnessFullDesc, Icons.battery_full_rounded, AppTheme.statusOk),
-      _FullnessOption(75, l10n.fullness75, l10n.fullnessMoreThanHalfDesc, Icons.battery_5_bar_rounded, AppTheme.statusOk),
-      _FullnessOption(50, l10n.fullness50, l10n.fullnessHalfDesc, Icons.battery_3_bar_rounded, AppTheme.statusAttention),
-      _FullnessOption(25, l10n.fullness25, l10n.fullnessLessThanHalfDesc, Icons.battery_2_bar_rounded, AppTheme.statusUrgent),
-      _FullnessOption(10, l10n.fullness10, l10n.fullnessAlmostEmptyDesc, Icons.battery_alert_rounded, AppTheme.statusExpired),
-    ];
+  _FullnessOption(100, l10n.fullness100, l10n.fullnessFullDesc, Icons.battery_full_rounded, AppTheme.statusOk),
+  _FullnessOption(75, l10n.fullness75, l10n.fullnessMoreThanHalfDesc, Icons.battery_5_bar_rounded, AppTheme.statusOk),
+  _FullnessOption(50, l10n.fullness50, l10n.fullnessHalfDesc, Icons.battery_3_bar_rounded, AppTheme.statusAttention),
+  _FullnessOption(
+    25,
+    l10n.fullness25,
+    l10n.fullnessLessThanHalfDesc,
+    Icons.battery_2_bar_rounded,
+    AppTheme.statusUrgent,
+  ),
+  _FullnessOption(
+    10,
+    l10n.fullness10,
+    l10n.fullnessAlmostEmptyDesc,
+    Icons.battery_alert_rounded,
+    AppTheme.statusExpired,
+  ),
+];
 
 _FullnessOption _closestFullness(AppLocalizations l10n, int percent) {
   final options = _fullnessOptions(l10n);
@@ -906,11 +954,7 @@ class _FullnessSection extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   l10n.detailOpenedOn(DateFormat('dd/MM/yyyy').format(openedAt!)),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15,
-                    color: AppTheme.textSecondary,
-                  ),
+                  style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 15, color: AppTheme.textSecondary),
                 ),
               ],
             ],
@@ -1037,10 +1081,7 @@ class _ChangePillPlain extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCardTinted,
-        borderRadius: BorderRadius.circular(22),
-      ),
+      decoration: BoxDecoration(color: AppTheme.surfaceCardTinted, borderRadius: BorderRadius.circular(22)),
       child: Text(
         label,
         style: const TextStyle(
@@ -1052,135 +1093,4 @@ class _ChangePillPlain extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Big, keyboard-free expiry editor shared by the detail page.
-void _showExpirySheet(
-  BuildContext context,
-  WidgetRef ref,
-  int itemId,
-  DateTime? current,
-  DateTime now,
-) {
-  final l10n = AppLocalizations.of(context);
-  final today = DateTime(now.year, now.month, now.day);
-  DateTime value = current ?? today;
-  bool noExpiry = current == null;
-  bool touched = current != null;
-
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) {
-        final canSave = noExpiry || touched;
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.expiryEditTitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                BigDatePicker(
-                  value: value,
-                  isPlaceholder: !touched || noExpiry,
-                  enabled: !noExpiry,
-                  onChanged: (d) => setSheet(() {
-                    value = d;
-                    touched = true;
-                  }),
-                ),
-                if (touched && !noExpiry) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    ExpiryText.relative(l10n, now, value),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                _Label(l10n.datePickerQuickTitle),
-                const SizedBox(height: 10),
-                DatePresetChips(
-                  today: today,
-                  onSelected: (d) => setSheet(() {
-                    value = d;
-                    touched = true;
-                    noExpiry = false;
-                  }),
-                ),
-                const SizedBox(height: 14),
-                Material(
-                  color: AppTheme.surfaceCard,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
-                  ),
-                  child: CheckboxListTile(
-                    value: noExpiry,
-                    activeColor: AppTheme.carbonBlack,
-                    minTileHeight: 60,
-                    title: Text(
-                      l10n.expiryNoDate,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    onChanged: (val) => setSheet(() => noExpiry = val ?? false),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: canSave
-                      ? () async {
-                          await FeedbackService.success();
-                          await ref.read(pantryRepositoryProvider).updateExpirationDate(
-                                itemId,
-                                noExpiry ? null : value,
-                              );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        }
-                      : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(58),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  child: Text(
-                    l10n.saveDate,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
 }

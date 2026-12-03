@@ -46,16 +46,9 @@ class LocationTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isSelected ? AppTheme.brandRedSoft : AppTheme.surfaceCardTinted,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isSelected ? AppTheme.brandRed : Colors.transparent,
-                        width: 2.5,
-                      ),
+                      border: Border.all(color: isSelected ? AppTheme.brandRed : Colors.transparent, width: 2.5),
                     ),
-                    child: Icon(
-                      icon,
-                      size: 28,
-                      color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary,
-                    ),
+                    child: Icon(icon, size: 28, color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary),
                   ),
                   Positioned(
                     top: -4,
@@ -83,16 +76,26 @@ class LocationTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary,
+              // A little air on each side so neighbouring names never touch
+              // ("DespensaGeladeira") when the phone uses large text.
+              // Five names share one row: cap their growth so they stay the
+              // same size instead of each shrinking by a different amount.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 14,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
+                        color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -140,10 +143,7 @@ class PillChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: 6),
-              ],
+              if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: 6)],
               Flexible(
                 child: Text(
                   label,
@@ -176,72 +176,156 @@ class PillChip extends StatelessWidget {
   }
 }
 
-/// Bold section title with an optional colored icon and supporting line —
-/// the "Últimas lojas / Famosos no iFood" shelf header pattern.
-class PantrySectionHeader extends StatelessWidget {
+/// Full-bleed red promo card, like a delivery app's home banner: points at
+/// the bulk import from a store receipt. The whole card is the button.
+class ReceiptPromoBanner extends StatelessWidget {
   final String title;
-  final String? subtitle;
-  final IconData? icon;
-  final Color? accent;
-  final int? count;
+  final String body;
+  final String actionLabel;
+  final VoidCallback onTap;
 
-  const PantrySectionHeader({
+  const ReceiptPromoBanner({
     super.key,
     required this.title,
-    this.subtitle,
-    this.icon,
-    this.accent,
-    this.count,
+    required this.body,
+    required this.actionLabel,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = accent ?? AppTheme.textPrimary;
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 22, color: color),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    count != null ? '$title ($count)' : title,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textPrimary,
-                      letterSpacing: -0.3,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Semantics(
+        button: true,
+        label: '$title $body $actionLabel',
+        excludeSemantics: true,
+        child: Material(
+          color: AppTheme.brandRed,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                // Soft darker disc behind the ticket, for depth.
+                const Positioned(
+                  right: -36,
+                  top: -30,
+                  child: SizedBox(
+                    width: 170,
+                    height: 170,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFFC21F16), shape: BoxShape.circle),
                     ),
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.textSecondary,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              body,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.symmetric(horizontal: 18),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.qr_code_scanner_rounded, size: 22, color: AppTheme.brandRed),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    actionLabel,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.brandRed,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                      const SizedBox(width: 10),
+                      const _ReceiptTicket(),
+                    ],
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A little store receipt drawn in code: printed lines, a total, the QR code.
+class _ReceiptTicket extends StatelessWidget {
+  const _ReceiptTicket();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(double w, {Color color = const Color(0xFFD9D9D9)}) => Container(
+      width: w,
+      height: 5,
+      margin: const EdgeInsets.only(bottom: 5),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+    );
+    return Transform.rotate(
+      angle: 0.08,
+      child: Container(
+        width: 74,
+        padding: const EdgeInsets.fromLTRB(9, 10, 9, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 6))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            line(40, color: const Color(0xFF9E9E9E)),
+            const SizedBox(height: 3),
+            line(54),
+            line(44),
+            line(50),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                line(22, color: const Color(0xFF9E9E9E)),
+                line(18, color: AppTheme.brandRed),
+              ],
+            ),
+            const Center(child: Icon(Icons.qr_code_2_rounded, size: 34, color: AppTheme.carbonBlack)),
           ],
         ),
       ),

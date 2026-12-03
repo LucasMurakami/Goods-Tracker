@@ -82,6 +82,7 @@ class AddProductController extends Notifier<AddProductDraft> {
   AddProductDraft build() => const AddProductDraft();
 
   void setBarcode(String barcode) => state = state.copyWith(barcode: barcode);
+
   /// Stores the name tidied up: trimmed, first letter in upper case
   /// ("cafe" → "Cafe"), so the pantry list looks consistent.
   void setName(String name) => state = state.copyWith(name: tidyName(name));
@@ -91,6 +92,7 @@ class AddProductController extends Notifier<AddProductDraft> {
     if (t.isEmpty) return t;
     return t[0].toUpperCase() + t.substring(1);
   }
+
   void setBrand(String? brand) => state = state.copyWith(brand: brand);
   void setQuantityLabel(String? label) {
     if (label == null || label.trim().isEmpty) {
@@ -99,6 +101,7 @@ class AddProductController extends Notifier<AddProductDraft> {
       state = state.copyWith(quantityLabel: label.trim());
     }
   }
+
   void setImageUrl(String? url) => state = state.copyWith(imageUrl: url);
   void setPhotoPath(String? path) {
     if (path == null || path.isEmpty) {
@@ -107,12 +110,13 @@ class AddProductController extends Notifier<AddProductDraft> {
       state = state.copyWith(photoPath: path);
     }
   }
+
   /// Sets the category and, unless the user already chose a place, moves the
   /// suggested storage place along with it (dairy → fridge, frozen → freezer).
   void setCategory(String categoryKey) => state = state.copyWith(
-        categoryKey: categoryKey,
-        location: state.locationChosen ? null : AppCategories.defaultLocationFor(categoryKey),
-      );
+    categoryKey: categoryKey,
+    location: state.locationChosen ? null : AppCategories.defaultLocationFor(categoryKey),
+  );
   void setExpirationDate(DateTime? date) {
     if (date == null) {
       state = state.copyWith(clearExpirationDate: true);
@@ -120,22 +124,18 @@ class AddProductController extends Notifier<AddProductDraft> {
       state = state.copyWith(expirationDate: date);
     }
   }
+
   void setQuantity(int qty) => state = state.copyWith(quantity: qty > 0 ? qty : 1);
   void setPriceCents(int? cents) => state = state.copyWith(priceCents: cents);
   void setLocation(String loc) => state = state.copyWith(location: loc, locationChosen: true);
-  void setLastPrice(int? cents, DateTime? date) =>
-      state = state.copyWith(lastPriceCents: cents, lastPriceDate: date);
+  void setLastPrice(int? cents, DateTime? date) => state = state.copyWith(lastPriceCents: cents, lastPriceDate: date);
   void reset() => state = const AddProductDraft();
 
   /// Retains the product attributes (name, barcode, brand, image, photo, category, packaging unit, location)
   /// while resetting batch-specific details (expiration date, quantity, price) so a user can
   /// register another batch without re-entering the product.
   void resetForNewBatch() {
-    state = state.copyWith(
-      clearExpirationDate: true,
-      quantity: 1,
-      clearPriceCents: true,
-    );
+    state = state.copyWith(clearExpirationDate: true, quantity: 1, clearPriceCents: true);
   }
 
   /// Pre-fills the draft with an existing product so a user can register a new batch/date
@@ -155,5 +155,4 @@ class AddProductController extends Notifier<AddProductDraft> {
   }
 }
 
-final addProductControllerProvider =
-    NotifierProvider<AddProductController, AddProductDraft>(AddProductController.new);
+final addProductControllerProvider = NotifierProvider<AddProductController, AddProductDraft>(AddProductController.new);

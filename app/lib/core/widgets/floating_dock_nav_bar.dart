@@ -32,9 +32,7 @@ class FloatingDockNavBar extends StatelessWidget {
       decoration: const BoxDecoration(
         color: AppTheme.surfaceDock,
         border: Border(top: BorderSide(color: AppTheme.borderHairline)),
-        boxShadow: [
-          BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, -2)),
-        ],
+        boxShadow: [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, -2))],
       ),
       child: SafeArea(
         top: false,
@@ -51,7 +49,9 @@ class FloatingDockNavBar extends StatelessWidget {
                   onTap: () => _select(0),
                 ),
               ),
-              Expanded(child: _AddButton(isSelected: selectedIndex == 1, onTap: () => _select(1))),
+              Expanded(
+                child: _AddButton(isSelected: selectedIndex == 1, onTap: () => _select(1)),
+              ),
               Expanded(
                 child: _NavItem(
                   icon: Icons.notifications_none_rounded,
@@ -165,9 +165,7 @@ class _AddButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.brandRed,
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x40D9261C), blurRadius: 8, offset: Offset(0, 3)),
-                ],
+                boxShadow: const [BoxShadow(color: Color(0x40D9261C), blurRadius: 8, offset: Offset(0, 3))],
               ),
               child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 24),
             ),
