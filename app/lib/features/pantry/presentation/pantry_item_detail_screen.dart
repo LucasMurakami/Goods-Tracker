@@ -18,6 +18,7 @@ import 'package:dispensa_livre/core/widgets/undo_snackbar.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
+import 'package:dispensa_livre/features/categories/presentation/category_selection_sheet.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 
@@ -372,6 +373,29 @@ class _DetailBody extends ConsumerWidget {
                           current: item.location,
                         ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+              const SectionBand(),
+
+              // 4b. Category: fixes a wrong automatic guess.
+              _Section(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Label(l10n.categoryLabel),
+                    const SizedBox(height: 10),
+                    CategorySelectorCard(
+                      categoryKey: prod.categoryKey ?? 'other',
+                      onTap: () => CategorySelectionSheet.show(
+                        context: context,
+                        selectedCategoryKey: prod.categoryKey ?? 'other',
+                        subtitle: l10n.categorySheetSubtitle,
+                        onSelected: (key) {
+                          if (key != prod.categoryKey) repo.updateProductCategory(prod.id, key);
+                        },
+                      ),
                     ),
                   ],
                 ),

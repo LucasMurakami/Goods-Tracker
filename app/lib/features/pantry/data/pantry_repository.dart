@@ -358,6 +358,14 @@ class PantryRepository {
     )..where((tbl) => tbl.id.equals(productId))).write(ProductsCompanion(photoPath: Value(photoPath)));
   }
 
+  /// The category belongs to the product, so every batch of it moves to the
+  /// new category (and later receipts reuse it, see [knownCategoriesByName]).
+  Future<void> updateProductCategory(int productId, String categoryKey) async {
+    await (db.update(
+      db.products,
+    )..where((tbl) => tbl.id.equals(productId))).write(ProductsCompanion(categoryKey: Value(categoryKey)));
+  }
+
   Future<void> updateExpirationDate(int itemId, DateTime? expirationDate) async {
     await (db.update(
       db.pantryItems,

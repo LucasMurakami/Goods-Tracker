@@ -111,6 +111,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final selectedLocFilter = ref.watch(pantryLocationFilterProvider);
     final selectedCatFilter = ref.watch(pantryCategoryFilterProvider);
     final searchQuery = ref.watch(pantrySearchQueryProvider);
+    final sort = ref.watch(pantrySortProvider);
     final viewMode = ref.watch(pantryViewModeProvider);
     final locationCounts = ref.watch(pantryLocationCountsProvider);
 
@@ -175,8 +176,13 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   final groups = groupedAsync.asData?.value ?? const <GroupedPantryItem>[];
                   final isFiltered = searchQuery.isNotEmpty || selectedLocFilter != 'all' || selectedCatFilter != 'all';
 
-                  final useFirst = groups.where((g) => _needsAttentionNow(g, now)).toList();
-                  final rest = groups.where((g) => !_needsAttentionNow(g, now)).toList();
+                  // A–Z is one alphabetical list; by expiry, what needs using
+                  // now gets its own shelf on top.
+                  final byName = sort == 'name';
+                  final useFirst = byName
+                      ? const <GroupedPantryItem>[]
+                      : groups.where((g) => _needsAttentionNow(g, now)).toList();
+                  final rest = byName ? groups : groups.where((g) => !_needsAttentionNow(g, now)).toList();
 
                   return CustomScrollView(
                     slivers: [
@@ -225,11 +231,6 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                           ),
                           _buildGroupsSliver(useFirst, viewMode, now, l10n),
                         ],
-                        // Like a delivery app's home, the promo sits between
-                        // shelves: what needs using comes first. With nothing
-                        // urgent it goes to the end, so products stay on top.
-                        if (!_isSelectionMode && !isFiltered && useFirst.isNotEmpty)
-                          SliverToBoxAdapter(child: _buildReceiptBanner(context, l10n)),
                         if (rest.isNotEmpty) ...[
                           if (useFirst.isNotEmpty && (_isSelectionMode || isFiltered))
                             const SliverToBoxAdapter(
@@ -237,13 +238,16 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                             ),
                           SliverToBoxAdapter(
                             child: ShelfTitle(
-                              title: '${useFirst.isEmpty ? l10n.homeAllTitle : l10n.homeRestTitle} (${rest.length})',
+                              title:
+                                  '${byName
+                                      ? l10n.homeAzTitle
+                                      : useFirst.isEmpty
+                                      ? l10n.homeAllTitle
+                                      : l10n.homeRestTitle} (${rest.length})',
                             ),
                           ),
                           _buildGroupsSliver(rest, viewMode, now, l10n),
                         ],
-                        if (!_isSelectionMode && !isFiltered && useFirst.isEmpty)
-                          SliverToBoxAdapter(child: _buildReceiptBanner(context, l10n)),
                         const SliverToBoxAdapter(child: SizedBox(height: 32)),
                       ],
                     ],
@@ -462,15 +466,6 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     );
   }
 
-  Widget _buildReceiptBanner(BuildContext context, AppLocalizations l10n) {
-    return ReceiptPromoBanner(
-      title: l10n.receiptBannerTitle,
-      body: l10n.receiptBannerBody,
-      actionLabel: l10n.receiptBannerAction,
-      onTap: () => context.push('/add/receipt'),
-    );
-  }
-
   Widget _buildSearchField(String searchQuery, AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -572,6 +567,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                 : null,
             clearTooltip: l10n.chipClearCategory,
           ),
+          PillChip(
+            label: ref.watch(pantrySortProvider) == 'name' ? l10n.sortChipName : l10n.sortChipExpiry,
+            icon: Icons.swap_vert_rounded,
+            showDropdown: true,
+            onTap: () => _showSortSheet(context),
+          ),
           if (hasItems)
             PillChip(
               label: l10n.chipSelect,
@@ -586,6 +587,56 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   String _getCategoryLabel(String key) {
     final match = _categories.firstWhere((c) => c['key'] == key, orElse: () => {'key': key, 'label': key});
     return match['label']!;
+  }
+
+  void _showSortSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final current = ref.read(pantrySortProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        Widget option(String key, String label, IconData icon) => SelectTile(
+          label: label,
+          icon: icon,
+          selected: current == key,
+          expand: true,
+          minHeight: 64,
+          onTap: () {
+            FeedbackService.selection();
+            ref.read(pantrySortProvider.notifier).setSort(key);
+            Navigator.pop(ctx);
+          },
+        );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.sortSheetTitle,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                option('expiry', l10n.sortOptionExpiry, Icons.event_rounded),
+                const SizedBox(height: 10),
+                option('name', l10n.sortOptionName, Icons.sort_by_alpha_rounded),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showCategorySheet(BuildContext context, WidgetRef ref, String selectedCatFilter, String selectedLocFilter) {

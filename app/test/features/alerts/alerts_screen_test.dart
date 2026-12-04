@@ -202,7 +202,7 @@ void main() {
           overrides: [
             allActivePantryItemsStreamProvider.overrideWith((ref) => Stream.value([expiredMilk])),
             // The Minha Dispensa list is filtered down to nothing (e.g. a search).
-            activePantryItemsProvider.overrideWith((ref) => Stream.value(<PantryItemWithProduct>[])),
+            activePantryItemsProvider.overrideWithValue(const AsyncData(<PantryItemWithProduct>[])),
             clockProvider.overrideWithValue(FixedClock(fixedDate)),
           ],
           child: MaterialApp(

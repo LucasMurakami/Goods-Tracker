@@ -541,6 +541,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chipSelect => 'Selecionar';
 
   @override
+  String get sortChipExpiry => 'Ordem: validade';
+
+  @override
+  String get sortChipName => 'Ordem: A–Z';
+
+  @override
+  String get sortSheetTitle => 'Ordenar a lista';
+
+  @override
+  String get sortOptionExpiry => 'Por validade: o que vence primeiro no topo';
+
+  @override
+  String get sortOptionName => 'Por nome: de A a Z';
+
+  @override
+  String get homeAzTitle => 'De A a Z';
+
+  @override
   String get chipClearCategory => 'Limpar categoria';
 
   @override
@@ -1102,16 +1120,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get receiptEntryTitle => 'Ler nota fiscal';
-
-  @override
-  String get receiptBannerTitle => 'Fez compras?';
-
-  @override
-  String get receiptBannerBody =>
-      'Leia o QR Code da nota fiscal e guarde tudo de uma vez.';
-
-  @override
-  String get receiptBannerAction => 'Ler nota';
 
   @override
   String get receiptScanHint =>

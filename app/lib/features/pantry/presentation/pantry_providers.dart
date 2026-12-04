@@ -25,8 +25,9 @@ class PantryLocationFilterNotifier extends Notifier<String> {
   void setFilter(String filter) => state = filter;
 }
 
-final pantryLocationFilterProvider =
-    NotifierProvider<PantryLocationFilterNotifier, String>(PantryLocationFilterNotifier.new);
+final pantryLocationFilterProvider = NotifierProvider<PantryLocationFilterNotifier, String>(
+  PantryLocationFilterNotifier.new,
+);
 
 // Category filter: 'all' | 'dairy' | 'beverages' | 'grains' | etc.
 class PantryCategoryFilterNotifier extends Notifier<String> {
@@ -36,8 +37,9 @@ class PantryCategoryFilterNotifier extends Notifier<String> {
   void setCategory(String category) => state = category;
 }
 
-final pantryCategoryFilterProvider =
-    NotifierProvider<PantryCategoryFilterNotifier, String>(PantryCategoryFilterNotifier.new);
+final pantryCategoryFilterProvider = NotifierProvider<PantryCategoryFilterNotifier, String>(
+  PantryCategoryFilterNotifier.new,
+);
 
 // Search query
 class PantrySearchQueryNotifier extends Notifier<String> {
@@ -48,8 +50,7 @@ class PantrySearchQueryNotifier extends Notifier<String> {
   void clear() => state = '';
 }
 
-final pantrySearchQueryProvider =
-    NotifierProvider<PantrySearchQueryNotifier, String>(PantrySearchQueryNotifier.new);
+final pantrySearchQueryProvider = NotifierProvider<PantrySearchQueryNotifier, String>(PantrySearchQueryNotifier.new);
 
 // View Mode: 'list' | 'grid' (Persisted in SharedPreferences)
 class PantryViewModeNotifier extends Notifier<String> {
@@ -76,8 +77,7 @@ class PantryViewModeNotifier extends Notifier<String> {
   }
 }
 
-final pantryViewModeProvider =
-    NotifierProvider<PantryViewModeNotifier, String>(PantryViewModeNotifier.new);
+final pantryViewModeProvider = NotifierProvider<PantryViewModeNotifier, String>(PantryViewModeNotifier.new);
 
 /// Live item counts for each storage location.
 class LocationItemCounts {
@@ -87,13 +87,7 @@ class LocationItemCounts {
   final int freezer;
   final int lavabo;
 
-  const LocationItemCounts({
-    this.total = 0,
-    this.pantry = 0,
-    this.fridge = 0,
-    this.freezer = 0,
-    this.lavabo = 0,
-  });
+  const LocationItemCounts({this.total = 0, this.pantry = 0, this.fridge = 0, this.freezer = 0, this.lavabo = 0});
 
   int countFor(String key) {
     switch (key) {
@@ -141,45 +135,87 @@ final pantryLocationCountsProvider = Provider<LocationItemCounts>((ref) {
             break;
         }
       }
-      return LocationItemCounts(
-        total: items.length,
-        pantry: pantry,
-        fridge: fridge,
-        freezer: freezer,
-        lavabo: lavabo,
-      );
+      return LocationItemCounts(total: items.length, pantry: pantry, fridge: fridge, freezer: freezer, lavabo: lavabo);
     },
     loading: () => const LocationItemCounts(),
     error: (err, stack) => const LocationItemCounts(),
   );
 });
 
-final activePantryItemsProvider = StreamProvider<List<PantryItemWithProduct>>((ref) {
-  final repo = ref.watch(pantryRepositoryProvider);
+/// The pantry list after the location, category and search filters.
+///
+/// Filters the one live list in memory instead of opening a new database
+/// query per keystroke: results follow the typing at once, without the list
+/// flashing a loading spinner between letters.
+final activePantryItemsProvider = Provider<AsyncValue<List<PantryItemWithProduct>>>((ref) {
   final locFilter = ref.watch(pantryLocationFilterProvider);
   final catFilter = ref.watch(pantryCategoryFilterProvider);
-  final search = ref.watch(pantrySearchQueryProvider).toLowerCase();
+  final search = PantrySearch(ref.watch(pantrySearchQueryProvider));
 
-  return repo
-      .watchActiveItems(locationFilter: locFilter, categoryFilter: catFilter)
-      .map((items) {
-    if (search.isEmpty) return items;
+  return ref.watch(allActivePantryItemsStreamProvider).whenData((items) {
     return items.where((it) {
-      final name = it.product.name.toLowerCase();
-      final brand = it.product.brand?.toLowerCase() ?? '';
-      final barcode = it.product.barcode ?? '';
-      final catKey = it.product.categoryKey?.toLowerCase() ?? '';
-      final catKeywords = _getCategoryKeywords(catKey);
-      return name.contains(search) ||
-          brand.contains(search) ||
-          barcode.contains(search) ||
-          catKey.contains(search) ||
-          catKeywords.contains(search);
+      if (locFilter != 'all' && it.item.location != locFilter) return false;
+      if (catFilter != 'all' && it.product.categoryKey != catFilter) return false;
+      return search.matches(it);
     }).toList();
   });
 });
 
-String _getCategoryKeywords(String? catKey) => AppCategories.keywordsFor(catKey);
+/// Search over the pantry that forgives accents and case ("feijao" finds
+/// "Feijão") and needs every typed word to match: the product name, brand,
+/// barcode, category name, or the start of a word that describes the
+/// category ("lati" finds milk). Category words only count from their start,
+/// so a short fragment like "ar" does not match half the pantry.
+class PantrySearch {
+  final List<String> _words;
+
+  PantrySearch(String query)
+    : _words = AppCategories.normalize(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+  bool get isEmpty => _words.isEmpty;
+
+  bool matches(PantryItemWithProduct it) {
+    if (_words.isEmpty) return true;
+    final product = it.product;
+    final text = AppCategories.normalize(
+      [product.name, product.brand ?? '', AppCategories.labelFor(product.categoryKey)].join(' '),
+    );
+    final barcode = product.barcode ?? '';
+    final categoryWords = AppCategories.normalize(AppCategories.keywordsFor(product.categoryKey)).split(' ');
+    return _words.every(
+      (w) =>
+          text.contains(w) ||
+          (barcode.isNotEmpty && barcode.contains(w)) ||
+          (w.length >= 3 && categoryWords.any((k) => k.startsWith(w))),
+    );
+  }
+}
+
+/// How the pantry list is ordered: 'expiry' (what expires first, with the
+/// "Use primeiro" shelf on top) or 'name' (A–Z). Persisted.
+class PantrySortNotifier extends Notifier<String> {
+  static const _prefKey = 'pantry_sort';
+
+  @override
+  String build() {
+    _load();
+    return 'expiry';
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_prefKey);
+    if (saved == 'expiry' || saved == 'name') state = saved!;
+  }
+
+  Future<void> setSort(String sort) async {
+    state = sort;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKey, sort);
+  }
+}
+
+final pantrySortProvider = NotifierProvider<PantrySortNotifier, String>(PantrySortNotifier.new);
 
 /// Represents a product along with all its active inventory batches.
 class GroupedPantryItem {
@@ -189,11 +225,7 @@ class GroupedPantryItem {
   /// All active batches for this product, sorted soonest to expire first (null expiration last).
   final List<PantryItemWithProduct> batches;
 
-  GroupedPantryItem({
-    required this.product,
-    this.category,
-    required this.batches,
-  });
+  GroupedPantryItem({required this.product, this.category, required this.batches});
 
   /// Total unit count across all batches of this product.
   int get totalQuantity => batches.fold(0, (sum, b) => sum + b.item.quantity);
@@ -217,6 +249,7 @@ class GroupedPantryItem {
 /// Provider that aggregates active pantry items grouped by product.
 final groupedActivePantryItemsProvider = Provider<AsyncValue<List<GroupedPantryItem>>>((ref) {
   final itemsAsync = ref.watch(activePantryItemsProvider);
+  final sort = ref.watch(pantrySortProvider);
   return itemsAsync.whenData((items) {
     if (items.isEmpty) return const [];
 
@@ -227,21 +260,27 @@ final groupedActivePantryItemsProvider = Provider<AsyncValue<List<GroupedPantryI
 
     final groups = map.values.map((groupBatches) {
       // Sort batches: soonest to expire first, null expiration last
-      final sorted = [...groupBatches]..sort((a, b) {
-        final expA = a.item.expirationDate;
-        final expB = b.item.expirationDate;
-        if (expA == null && expB == null) return 0;
-        if (expA == null) return 1;
-        if (expB == null) return -1;
-        return expA.compareTo(expB);
-      });
+      final sorted = [...groupBatches]
+        ..sort((a, b) {
+          final expA = a.item.expirationDate;
+          final expB = b.item.expirationDate;
+          if (expA == null && expB == null) return 0;
+          if (expA == null) return 1;
+          if (expB == null) return -1;
+          return expA.compareTo(expB);
+        });
 
-      return GroupedPantryItem(
-        product: sorted.first.product,
-        category: sorted.first.category,
-        batches: sorted,
-      );
+      return GroupedPantryItem(product: sorted.first.product, category: sorted.first.category, batches: sorted);
     }).toList();
+
+    if (sort == 'name') {
+      // A–Z the way people read it: "Água" next to "Açúcar", not after "Z".
+      groups.sort((a, b) {
+        final byName = AppCategories.normalize(a.product.name).compareTo(AppCategories.normalize(b.product.name));
+        return byName != 0 ? byName : a.product.name.compareTo(b.product.name);
+      });
+      return groups;
+    }
 
     // Sort groups so the ones with batches expiring soonest appear first
     groups.sort((a, b) {
@@ -265,8 +304,9 @@ class PantrySelectionModeNotifier extends Notifier<bool> {
   void setSelectionMode(bool value) => state = value;
 }
 
-final pantrySelectionModeProvider =
-    NotifierProvider<PantrySelectionModeNotifier, bool>(PantrySelectionModeNotifier.new);
+final pantrySelectionModeProvider = NotifierProvider<PantrySelectionModeNotifier, bool>(
+  PantrySelectionModeNotifier.new,
+);
 
 // Active alerts count for badge notification on the Avisos tab icon.
 // Uses the unfiltered stream: the badge must not change when the user
@@ -283,9 +323,7 @@ final activeAlertsCountProvider = Provider<int>((ref) {
       expirationDate: it.item.expirationDate,
       categoryKey: it.product.categoryKey,
     );
-    if (urgency == ExpiryUrgency.expired ||
-        urgency == ExpiryUrgency.urgent ||
-        urgency == ExpiryUrgency.attention) {
+    if (urgency == ExpiryUrgency.expired || urgency == ExpiryUrgency.urgent || urgency == ExpiryUrgency.attention) {
       count++;
     }
   }

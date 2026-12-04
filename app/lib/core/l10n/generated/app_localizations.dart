@@ -1000,6 +1000,42 @@ abstract class AppLocalizations {
   /// **'Selecionar'**
   String get chipSelect;
 
+  /// No description provided for @sortChipExpiry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordem: validade'**
+  String get sortChipExpiry;
+
+  /// No description provided for @sortChipName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordem: A–Z'**
+  String get sortChipName;
+
+  /// No description provided for @sortSheetTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Ordenar a lista'**
+  String get sortSheetTitle;
+
+  /// No description provided for @sortOptionExpiry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Por validade: o que vence primeiro no topo'**
+  String get sortOptionExpiry;
+
+  /// No description provided for @sortOptionName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Por nome: de A a Z'**
+  String get sortOptionName;
+
+  /// No description provided for @homeAzTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'De A a Z'**
+  String get homeAzTitle;
+
   /// No description provided for @chipClearCategory.
   ///
   /// In pt, this message translates to:
@@ -1833,24 +1869,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Ler nota fiscal'**
   String get receiptEntryTitle;
-
-  /// No description provided for @receiptBannerTitle.
-  ///
-  /// In pt, this message translates to:
-  /// **'Fez compras?'**
-  String get receiptBannerTitle;
-
-  /// No description provided for @receiptBannerBody.
-  ///
-  /// In pt, this message translates to:
-  /// **'Leia o QR Code da nota fiscal e guarde tudo de uma vez.'**
-  String get receiptBannerBody;
-
-  /// No description provided for @receiptBannerAction.
-  ///
-  /// In pt, this message translates to:
-  /// **'Ler nota'**
-  String get receiptBannerAction;
 
   /// No description provided for @receiptScanHint.
   ///

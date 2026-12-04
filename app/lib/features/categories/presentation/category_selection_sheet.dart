@@ -315,11 +315,11 @@ class CategorySelectorCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  'Alterar',
-                  style: TextStyle(
+                  AppLocalizations.of(context).detailChange,
+                  style: const TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
