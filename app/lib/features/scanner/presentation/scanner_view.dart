@@ -1,47 +1,109 @@
 import 'dart:async';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/features/scanner/barcode/gs1_parser.dart';
-import 'package:dispensa_livre/features/scanner/expiry_ocr/expiry_date_parser.dart';
 import 'package:dispensa_livre/features/scanner/camera/camera_image_converter.dart';
 import 'package:dispensa_livre/features/scanner/presentation/camera_flow_state.dart';
 
 export 'package:dispensa_livre/features/scanner/presentation/camera_flow_state.dart';
 
-enum ScannerMode { barcode, expiry }
+
+/// The Android camera plugin (CameraX) keeps ONE camera session for the whole
+/// app: disposing any controller unbinds whatever camera is running and
+/// clears its frame analyzer, even one another screen has just opened.
+///
+/// Three screens scan (the Adicionar tab, the expiry step, the receipt QR).
+/// The screen being closed releases its camera only after its page
+/// transition, when the screen underneath has already restarted its own: that
+/// late release silently stopped the tab's frames, so product barcodes were
+/// never read again while the receipt screen (opened fresh) still worked.
+///
+/// Camera starts and stops therefore run one at a time, and the scanner
+/// holding the session is remembered, so a release that cuts it off hands the
+/// camera straight back to it.
+class _CameraArbiter {
+  _CameraArbiter._();
+
+  static Future<void> _tail = Future<void>.value();
+
+  /// The scanner whose camera session is currently bound.
+  static ScannerViewState? holder;
+
+  static Future<T> serialize<T>(Future<T> Function() op) {
+    final result = _tail.then((_) => op());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// Disposes [controller], which belongs to [owner].
+  static Future<void> release(CameraController controller, ScannerViewState owner) {
+    return serialize(() async {
+      final cutOff = holder != null && !identical(holder, owner) ? holder : null;
+      if (identical(holder, owner)) holder = null;
+      try {
+        if (controller.value.isInitialized && controller.value.isStreamingImages) {
+          await controller.stopImageStream();
+        }
+        await controller.dispose();
+      } catch (e) {
+        _debugLog('Suppressed camera release error: $e');
+      }
+      // This dispose just unbound another scanner's live session: restart it
+      // (outside the queue, which is still running this release).
+      if (cutOff != null) scheduleMicrotask(cutOff._restartAfterSessionLost);
+    });
+  }
+}
 
 class ScannerView extends StatefulWidget {
-  final ScannerMode mode;
   final bool isActive;
   final FutureOr<void> Function(String barcode, DateTime? gs1ExpiryDate)? onBarcodeScanned;
-  final FutureOr<void> Function(DateTime date, bool isHighConfidence)? onExpiryScanned;
   final VoidCallback onManualFallback;
+
+  /// Leaves the scanner (close / back). Defaults to [onManualFallback].
+  final VoidCallback? onClose;
+
+  /// Overrides for reusing the barcode scanner for other codes (the receipt
+  /// QR code): screen title, guidance line and the fallback button.
+  final String? title;
+  final String? hint;
+  final String? manualLabel;
+  final IconData? manualIcon;
+
+  /// Extra buttons shown above the fallback button.
+  final List<Widget> extraActions;
 
   const ScannerView({
     super.key,
-    this.mode = ScannerMode.barcode,
     this.isActive = true,
     this.onBarcodeScanned,
-    this.onExpiryScanned,
     required this.onManualFallback,
+    this.onClose,
+    this.title,
+    this.hint,
+    this.manualLabel,
+    this.manualIcon,
+    this.extraActions = const [],
   });
 
   @override
   State<ScannerView> createState() => ScannerViewState();
 }
 
-class ScannerViewState extends State<ScannerView>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class ScannerViewState extends State<ScannerView> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   CameraController? _controller;
+
+  /// Bumped on every camera start/stop, so a slow start that finishes after
+  /// the scanner was paused (or restarted) knows it is stale and lets go.
+  int _cameraGeneration = 0;
   BarcodeScanner? _barcodeScanner;
-  TextRecognizer? _textRecognizer;
   CameraDescription? _camera;
 
   // State Machine: single source of truth for flow state and progressive guidance
@@ -64,12 +126,6 @@ class ScannerViewState extends State<ScannerView>
   int _consecutiveFrames = 0;
   DateTime? _candidateGs1Expiry;
 
-  // Expiry OCR candidates
-  DateTime? _lastExpiryCandidate;
-  int _consecutiveExpiryFrames = 0;
-  String? _liveOcrPreview;
-  DateTime? _suggestedExpiryDate;
-
   // Viewfinder pulse animation
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
@@ -85,20 +141,27 @@ class ScannerViewState extends State<ScannerView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
+      ..repeat(reverse: true);
 
-    _pulseAnimation = Tween<double>(begin: 0.96, end: 1.04).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
+    _pulseAnimation = Tween<double>(
+      begin: 0.96,
+      end: 1.04,
+    ).animate(CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut));
 
-    if (widget.mode == ScannerMode.barcode) {
-      _barcodeScanner = BarcodeScanner(formats: [BarcodeFormat.all]);
-    } else {
-      _textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    }
+    // Product codes (EAN/UPC, GS1-128 and GS1 DataMatrix on some packs)
+      // and the receipt QR code. ITF and UPC-E are left out: on supermarket
+      // packs they mostly show up as misreads of an EAN-13.
+      _barcodeScanner = BarcodeScanner(
+        formats: const [
+          BarcodeFormat.ean13,
+          BarcodeFormat.ean8,
+          BarcodeFormat.upca,
+          BarcodeFormat.code128,
+          BarcodeFormat.dataMatrix,
+          BarcodeFormat.qrCode,
+        ],
+      );
 
     if (widget.isActive) {
       _initializeCamera();
@@ -136,7 +199,7 @@ class ScannerViewState extends State<ScannerView>
 
   void _transitionTo(CameraFlowState nextState) {
     if (_flowState == nextState) return;
-    debugPrint('CameraFlowState transition: $_flowState -> $nextState');
+    _debugLog('CameraFlowState transition: $_flowState -> $nextState');
     final oldState = _flowState;
 
     // State Exit Handlers
@@ -274,10 +337,6 @@ class ScannerViewState extends State<ScannerView>
     _lastCandidate = null;
     _consecutiveFrames = 0;
     _candidateGs1Expiry = null;
-    _lastExpiryCandidate = null;
-    _consecutiveExpiryFrames = 0;
-    _suggestedExpiryDate = null;
-    _liveOcrPreview = null;
     _seenCandidateCount = 0;
   }
 
@@ -286,19 +345,21 @@ class ScannerViewState extends State<ScannerView>
   // ---------------------------------------------------------------------------
 
   Future<void> _releaseCameraController() async {
+    _cameraGeneration++;
     if (_controller == null) return;
     final old = _controller!;
     _controller = null;
-    try {
-      if (old.value.isInitialized) {
-        if (old.value.isStreamingImages) {
-          await old.stopImageStream();
-        }
-        await old.dispose();
-      }
-    } catch (e) {
-      debugPrint('Suppressed camera release error: $e');
-    }
+    // Dispose even a controller that is still starting: otherwise it keeps
+    // holding the camera and every later start fails.
+    await _CameraArbiter.release(old, this);
+  }
+
+  /// Another screen's late release unbound our camera: the preview froze and
+  /// frames stopped arriving. Start it again if we are still on screen.
+  void _restartAfterSessionLost() {
+    if (!mounted || !widget.isActive || _flowState.isIdle) return;
+    _debugLog('Camera session lost to another screen; restarting');
+    _initializeCamera();
   }
 
   Future<void> _initializeCamera() async {
@@ -312,44 +373,52 @@ class ScannerViewState extends State<ScannerView>
     try {
       // Safely dispose any previous controller before acquiring a new one
       await _releaseCameraController();
+      final generation = _cameraGeneration;
+      bool stale() => !mounted || !widget.isActive || _flowState.isIdle || generation != _cameraGeneration;
 
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        if (mounted) _transitionTo(CameraFlowState.error);
-        return;
-      }
+      // Runs in the camera queue: no other scanner starts or stops meanwhile.
+      // Nothing in here may await the queue again (it would wait on itself).
+      final started = await _CameraArbiter.serialize<bool>(() async {
+        if (stale()) return false;
+        final cameras = await availableCameras();
+        if (cameras.isEmpty) throw CameraException('noCamera', 'No camera available');
+        if (stale()) return false;
 
-      if (!mounted || !widget.isActive || _flowState.isIdle) {
-        return;
-      }
+        // Back camera preferred
+        final camera = cameras.firstWhere(
+          (c) => c.lensDirection == CameraLensDirection.back,
+          orElse: () => cameras.first,
+        );
 
-      // Back camera preferred
-      final camera = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-        orElse: () => cameras.first,
-      );
+        _camera = camera;
+        final controller = CameraController(
+          camera,
+          // 1080p for barcodes: thin EAN bars need the pixels, and it lets the
+          // product be held farther away, where the lens can focus.
+          ResolutionPreset.veryHigh,
+          enableAudio: false,
+          imageFormatGroup: ImageFormatGroup.nv21,
+        );
 
-      _camera = camera;
-      final controller = CameraController(
-        camera,
-        ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
-      );
+        _controller = controller;
+        await controller.initialize();
 
-      _controller = controller;
-      await controller.initialize();
+        if (stale()) {
+          // Paused or restarted while the camera was starting.
+          if (identical(_controller, controller)) _controller = null;
+          await controller.dispose();
+          return false;
+        }
 
-      if (!mounted || !widget.isActive || _flowState.isIdle) {
-        await _releaseCameraController();
-        return;
-      }
+        // Start detection frame stream
+        await controller.startImageStream(_processCameraImage);
+        _CameraArbiter.holder = this;
+        return true;
+      });
 
-      // Start detection frame stream
-      await controller.startImageStream(_processCameraImage);
-      _transitionTo(CameraFlowState.scanning);
+      if (started && !stale()) _transitionTo(CameraFlowState.scanning);
     } catch (e) {
-      debugPrint('Camera initialization error: $e');
+      _debugLog('Camera initialization error: $e');
       if (mounted) {
         _transitionTo(CameraFlowState.error);
       }
@@ -391,10 +460,7 @@ class ScannerViewState extends State<ScannerView>
     if (!widget.isActive || !mounted) return;
     if (!_flowState.canProcessFrames || _isProcessingFrame) return;
 
-    final hasActiveScanner = widget.mode == ScannerMode.barcode
-        ? _barcodeScanner != null
-        : _textRecognizer != null;
-    if (!hasActiveScanner || _camera == null) return;
+    if (_barcodeScanner == null || _camera == null) return;
 
     _isProcessingFrame = true;
 
@@ -407,49 +473,49 @@ class ScannerViewState extends State<ScannerView>
 
       if (inputImage == null) return;
 
-      if (widget.mode == ScannerMode.barcode) {
-        final barcodes = await _barcodeScanner!.processImage(inputImage);
-        bool foundBarcodeInFrame = false;
-        for (final barcode in barcodes) {
-          final rawValue = barcode.rawValue;
-          if (rawValue == null || rawValue.trim().isEmpty) continue;
+      final barcodes = await _barcodeScanner!.processImage(inputImage);
+      bool foundBarcodeInFrame = false;
+      for (final barcode in barcodes) {
+        final rawValue = barcode.rawValue;
+        if (rawValue == null || rawValue.trim().isEmpty) continue;
 
-          final gs1 = Gs1Parser.parse(rawValue);
-          final gtin = gs1.gtin ?? rawValue.trim();
+        // Products: only a GTIN with a correct check digit. A blurry or
+        // tilted EAN-13 sometimes decodes as a fragment of another format;
+        // taking that opened the form with a wrong code. QR codes (the
+        // receipt link) pass through as they are.
+        final code =
+            Gs1Parser.productCode(rawValue) ?? (barcode.format == BarcodeFormat.qrCode ? rawValue.trim() : null);
+        _logRead(barcode.format, rawValue, accepted: code != null);
+        if (code == null) continue;
 
-          if (gtin.isNotEmpty) {
-            foundBarcodeInFrame = true;
-            _seenCandidateCount++;
-            await _handleBarcodeCandidate(gtin, gs1.expirationDate);
-            break;
-          }
-        }
-
-        if (!foundBarcodeInFrame && _flowState == CameraFlowState.stabilizing) {
-          _transitionTo(CameraFlowState.scanning);
-        }
-      } else if (widget.mode == ScannerMode.expiry && _textRecognizer != null) {
-        final recognizedText = await _textRecognizer!.processImage(inputImage);
-        final raw = recognizedText.text.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
-        final parseResult = ExpiryDateParser.parse(recognizedText.text);
-
-        if (mounted) {
-          setState(() {
-            _liveOcrPreview = raw.isNotEmpty ? raw : null;
-            _suggestedExpiryDate = parseResult.date;
-          });
-        }
-
-        if (parseResult.date != null) {
-          debugPrint('Live OCR found date: ${parseResult.date} (conf: ${parseResult.hasHighConfidence}) from: "$raw"');
-          await _handleExpiryCandidate(parseResult.date!, parseResult.hasHighConfidence);
-        }
+        foundBarcodeInFrame = true;
+        _seenCandidateCount++;
+        await _handleBarcodeCandidate(code, Gs1Parser.parse(rawValue).expirationDate);
+        break;
       }
-    } catch (_) {
-      // Ignore transient per-frame exceptions
+
+      if (!foundBarcodeInFrame && _flowState == CameraFlowState.stabilizing) {
+        _transitionTo(CameraFlowState.scanning);
+      }
+    } catch (e) {
+      // One bad frame must not stop the scanner, but say why it failed.
+      if ('$e' != _lastFrameError) debugPrint('Scanner: frame error $e');
+      _lastFrameError = '$e';
     } finally {
       _isProcessingFrame = false;
     }
+  }
+
+  String? _lastLoggedRead;
+  String? _lastFrameError;
+
+  /// One line per distinct code seen, also in release builds, so a phone that
+  /// "doesn't read" can be diagnosed from `adb logcat -s flutter`.
+  void _logRead(BarcodeFormat format, String raw, {required bool accepted}) {
+    final line = '${format.name} ${raw.length > 60 ? '${raw.substring(0, 60)}…' : raw}';
+    if (line == _lastLoggedRead) return;
+    _lastLoggedRead = line;
+    debugPrint('Scanner: read $line ${accepted ? '(ok)' : '(ignored: not a valid product code)'}');
   }
 
   Future<void> _handleBarcodeCandidate(String gtin, DateTime? expiry) async {
@@ -464,10 +530,9 @@ class ScannerViewState extends State<ScannerView>
 
         await FeedbackService.success();
         try {
-          final scanFuture = widget.onBarcodeScanned?.call(gtin, _candidateGs1Expiry);
-          if (scanFuture != null) {
-            await Future.value(scanFuture).timeout(const Duration(seconds: 4), onTimeout: () {});
-          }
+          // Wait for the screen to finish with this code (lookup, then the
+          // form). Re-arming earlier read the same package again behind it.
+          await widget.onBarcodeScanned?.call(gtin, _candidateGs1Expiry);
         } finally {
           if (mounted && _flowState == CameraFlowState.detected) {
             _cooldownTimer = Timer(const Duration(milliseconds: 1200), () {
@@ -487,55 +552,6 @@ class ScannerViewState extends State<ScannerView>
     }
   }
 
-  Future<void> _handleExpiryCandidate(DateTime date, bool isHighConfidence) async {
-    if (!_flowState.canProcessFrames) return;
-
-    if (_lastExpiryCandidate == date) {
-      _consecutiveExpiryFrames++;
-      if (_consecutiveExpiryFrames >= 2 || isHighConfidence) {
-        _transitionTo(CameraFlowState.detected);
-        await FeedbackService.success();
-        try {
-          final scanFuture = widget.onExpiryScanned?.call(date, isHighConfidence);
-          if (scanFuture != null) {
-            await Future.value(scanFuture).timeout(const Duration(seconds: 4), onTimeout: () {});
-          }
-        } finally {
-          if (mounted && _flowState == CameraFlowState.detected) {
-            _cooldownTimer = Timer(const Duration(milliseconds: 1200), () {
-              if (mounted && _flowState == CameraFlowState.detected) {
-                resetScanner();
-              }
-            });
-          }
-        }
-      }
-    } else {
-      _lastExpiryCandidate = date;
-      _consecutiveExpiryFrames = 1;
-      if (isHighConfidence) {
-        _transitionTo(CameraFlowState.detected);
-        await FeedbackService.success();
-        try {
-          final scanFuture = widget.onExpiryScanned?.call(date, true);
-          if (scanFuture != null) {
-            await Future.value(scanFuture).timeout(const Duration(seconds: 4), onTimeout: () {});
-          }
-        } finally {
-          if (mounted && _flowState == CameraFlowState.detected) {
-            _cooldownTimer = Timer(const Duration(milliseconds: 1200), () {
-              if (mounted && _flowState == CameraFlowState.detected) {
-                resetScanner();
-              }
-            });
-          }
-        }
-      } else if (_flowState == CameraFlowState.scanning) {
-        _transitionTo(CameraFlowState.stabilizing);
-      }
-    }
-  }
-
   Future<void> _toggleTorch() async {
     if (_controller == null || !_controller!.value.isInitialized) return;
     try {
@@ -549,81 +565,6 @@ class ScannerViewState extends State<ScannerView>
     } catch (_) {}
   }
 
-  Future<void> _captureStillPhotoForOcr() async {
-    if (_isProcessingFrame || _controller == null || !_controller!.value.isInitialized) return;
-    _isProcessingFrame = true;
-
-    try {
-      if (_controller!.value.isStreamingImages) {
-        try {
-          await _controller!.stopImageStream();
-        } catch (_) {}
-      }
-      final photo = await _controller!.takePicture();
-      final inputImage = InputImage.fromFilePath(photo.path);
-      final recognizedText = await _textRecognizer!.processImage(inputImage);
-      final raw = recognizedText.text.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
-      debugPrint('Still photo OCR raw: "$raw"');
-
-      final result = ExpiryDateParser.parse(recognizedText.text);
-      debugPrint('Still photo OCR parsed date: ${result.date}');
-
-      if (result.date != null) {
-        _transitionTo(CameraFlowState.detected);
-        await FeedbackService.success();
-        try {
-          await widget.onExpiryScanned?.call(result.date!, result.hasHighConfidence);
-        } finally {
-          if (mounted && _flowState == CameraFlowState.detected) {
-            _cooldownTimer = Timer(const Duration(milliseconds: 1200), () {
-              if (mounted && _flowState == CameraFlowState.detected) {
-                resetScanner();
-              }
-            });
-          }
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _liveOcrPreview = raw.isNotEmpty ? raw : null;
-          });
-          final message = raw.isEmpty
-              ? 'Nenhum texto detectado (câmera desfocada). Mantenha a garrafa a ~30 cm da webcam para permitir o foco.'
-              : 'Texto lido: "$raw". Tente afastar um pouco para melhor foco ou digite manualmente.';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                message,
-                style: const TextStyle(fontSize: 16),
-              ),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-        if (mounted &&
-            _controller != null &&
-            _controller!.value.isInitialized &&
-            !_controller!.value.isStreamingImages) {
-          try {
-            await _controller!.startImageStream(_processCameraImage);
-          } catch (_) {}
-        }
-      }
-    } catch (e) {
-      debugPrint('Error in _captureStillPhotoForOcr: $e');
-      if (mounted &&
-          _controller != null &&
-          _controller!.value.isInitialized &&
-          !_controller!.value.isStreamingImages) {
-        try {
-          await _controller!.startImageStream(_processCameraImage);
-        } catch (_) {}
-      }
-    } finally {
-      _isProcessingFrame = false;
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -631,18 +572,15 @@ class ScannerViewState extends State<ScannerView>
     _cancelAllTimers();
     _pulseController.dispose();
     _barcodeScanner?.close();
-    _textRecognizer?.close();
-    if (_controller != null) {
-      final old = _controller;
-      _controller = null;
-      try {
-        if (old?.value.isInitialized == true && old?.value.isStreamingImages == true) {
-          old?.stopImageStream().catchError((_) {});
-        }
-        old?.dispose().catchError((e) {
-          debugPrint('Suppressed camera dispose error: $e');
-        });
-      } catch (_) {}
+    final old = _controller;
+    _controller = null;
+    _cameraGeneration++;
+    if (old != null) {
+      // Through the queue: if another scanner opened meanwhile, it gets its
+      // camera back after this release.
+      unawaited(_CameraArbiter.release(old, this));
+    } else if (identical(_CameraArbiter.holder, this)) {
+      _CameraArbiter.holder = null;
     }
     super.dispose();
   }
@@ -660,15 +598,12 @@ class ScannerViewState extends State<ScannerView>
       case CameraFlowState.scanning:
         switch (_guidance) {
           case GuidanceLevel.trouble:
-            return _seenCandidateCount == 0
-                ? l10n.scannerStateTroubleNoCode
-                : l10n.scannerStateTroubleUnfocused;
+            return _seenCandidateCount == 0 ? l10n.scannerStateTroubleNoCode : l10n.scannerStateTroubleUnfocused;
           case GuidanceLevel.noCodeSeen:
             return l10n.scannerStateNoCodeSeen;
           case GuidanceLevel.standard:
-            return widget.mode == ScannerMode.barcode
-                ? l10n.scannerHintBarcode
-                : l10n.scannerHintExpiry;
+            return widget.hint ??
+                l10n.scannerHintBarcode;
         }
       case CameraFlowState.idle:
       case CameraFlowState.initializing:
@@ -713,10 +648,10 @@ class ScannerViewState extends State<ScannerView>
           case GuidanceLevel.noCodeSeen:
             return Icons.info_outline;
           case GuidanceLevel.standard:
-            return widget.mode == ScannerMode.barcode ? Icons.qr_code_scanner : Icons.date_range;
+            return Icons.qr_code_scanner;
         }
       default:
-        return widget.mode == ScannerMode.barcode ? Icons.qr_code_scanner : Icons.date_range;
+        return Icons.qr_code_scanner;
     }
   }
 
@@ -734,11 +669,7 @@ class ScannerViewState extends State<ScannerView>
     }
 
     if (_flowState.isIdle || !widget.isActive) {
-      return const Scaffold(
-        key: ValueKey('idle_view'),
-        backgroundColor: Color(0xFF0F172A),
-        body: SizedBox.expand(),
-      );
+      return const Scaffold(key: ValueKey('idle_view'), backgroundColor: Color(0xFF0F172A), body: SizedBox.expand());
     }
 
     final isReady = _flowState.isLivePreview && _controller != null && _controller!.value.isInitialized;
@@ -747,9 +678,7 @@ class ScannerViewState extends State<ScannerView>
       duration: const Duration(milliseconds: 350),
       switchInCurve: Curves.easeIn,
       switchOutCurve: Curves.easeOut,
-      child: isReady
-          ? _buildActiveCameraView(context, l10n, theme)
-          : _buildCameraLoadingView(context, l10n, theme),
+      child: isReady ? _buildActiveCameraView(context, l10n, theme) : _buildCameraLoadingView(context, l10n, theme),
     );
   }
 
@@ -776,19 +705,13 @@ class ScannerViewState extends State<ScannerView>
                     ),
                     icon: const Icon(Icons.arrow_back_rounded),
                     tooltip: l10n.btnBack,
-                    onPressed: widget.onManualFallback,
+                    onPressed: widget.onClose ?? widget.onManualFallback,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
-                      widget.mode == ScannerMode.barcode
-                          ? l10n.btnScanBarcode
-                          : l10n.btnScanExpiry,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      widget.title ?? l10n.btnScanBarcode,
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -813,10 +736,7 @@ class ScannerViewState extends State<ScannerView>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFF1E293B),
-                            border: Border.all(
-                              color: AppTheme.primaryGreen.withValues(alpha: 0.8),
-                              width: 3,
-                            ),
+                            border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.8), width: 3),
                             boxShadow: [
                               BoxShadow(
                                 color: AppTheme.primaryGreen.withValues(alpha: 0.25),
@@ -825,11 +745,7 @@ class ScannerViewState extends State<ScannerView>
                               ),
                             ],
                           ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            size: 52,
-                            color: Color(0xFF4ADE80),
-                          ),
+                          child: const Icon(Icons.camera_alt_rounded, size: 52, color: Color(0xFF4ADE80)),
                         ),
                       ),
                       const SizedBox(height: 32),
@@ -862,9 +778,7 @@ class ScannerViewState extends State<ScannerView>
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
                         child: Text(
-                          isTakingLonger
-                              ? l10n.scannerLoadingTakingLonger
-                              : l10n.scannerLoadingHint,
+                          isTakingLonger ? l10n.scannerLoadingTakingLonger : l10n.scannerLoadingHint,
                           key: ValueKey<bool>(isTakingLonger),
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -881,14 +795,16 @@ class ScannerViewState extends State<ScannerView>
               ),
             ),
 
+            for (final action in widget.extraActions)
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: action),
             // Bottom Manual Fallback Button (Always available, >= 56dp height)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               child: FilledButton.icon(
                 onPressed: widget.onManualFallback,
-                icon: const Icon(Icons.keyboard_outlined, size: 26),
+                icon: Icon(widget.manualIcon ?? Icons.keyboard_outlined, size: 26),
                 label: Text(
-                  l10n.btnManualInput,
+                  widget.manualLabel ?? l10n.btnManualInput,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 style: FilledButton.styleFrom(
@@ -916,12 +832,11 @@ class ScannerViewState extends State<ScannerView>
         foregroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: widget.onManualFallback,
+          tooltip: l10n.btnBack,
+          onPressed: widget.onClose ?? widget.onManualFallback,
         ),
         title: Text(
-          widget.mode == ScannerMode.barcode
-              ? l10n.btnScanBarcode
-              : l10n.btnScanExpiry,
+          widget.title ?? l10n.btnScanBarcode,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -945,22 +860,14 @@ class ScannerViewState extends State<ScannerView>
               const SizedBox(height: 24),
               Text(
                 l10n.scannerErrorTitle,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               Text(
                 l10n.scannerErrorMessage,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Color(0xFFCBD5E1),
-                  height: 1.4,
-                ),
+                style: const TextStyle(fontSize: 16, color: Color(0xFFCBD5E1), height: 1.4),
               ),
               const Spacer(),
               // Retry Button
@@ -979,8 +886,11 @@ class ScannerViewState extends State<ScannerView>
               // Manual Fallback
               FilledButton.icon(
                 onPressed: widget.onManualFallback,
-                icon: const Icon(Icons.keyboard_outlined, size: 24),
-                label: Text(l10n.btnManualInput, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                icon: Icon(widget.manualIcon ?? Icons.keyboard_outlined, size: 24),
+                label: Text(
+                  widget.manualLabel ?? l10n.btnManualInput,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: const Color(0xFF0F172A),
@@ -1010,34 +920,22 @@ class ScannerViewState extends State<ScannerView>
         fit: StackFit.expand,
         children: [
           // 1. Camera preview safely guarded against null/disposed controller
-          if (canPreview)
-            CameraPreview(controller)
-          else
-            const ColoredBox(color: Colors.black),
+          if (canPreview) CameraPreview(controller) else const ColoredBox(color: Colors.black),
 
           // 2. Darkened overlay with clear viewfinder cutout
           ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              Colors.black.withValues(alpha: 0.55),
-              BlendMode.srcOut,
-            ),
+            colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.55), BlendMode.srcOut),
             child: Stack(
               fit: StackFit.expand,
               children: [
                 Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.black,
-                    backgroundBlendMode: BlendMode.dstOut,
-                  ),
+                  decoration: const BoxDecoration(color: Colors.black, backgroundBlendMode: BlendMode.dstOut),
                 ),
                 Center(
                   child: Container(
                     width: 280,
                     height: 280,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
                   ),
                 ),
               ],
@@ -1055,16 +953,13 @@ class ScannerViewState extends State<ScannerView>
                     color: isDetected
                         ? AppTheme.accentCoral
                         : isStabilizing
-                            ? const Color(0xFFF59E0B)
-                            : AppTheme.accentCoral.withValues(alpha: 0.9),
+                        ? const Color(0xFFF59E0B)
+                        : AppTheme.accentCoral.withValues(alpha: 0.9),
                   ),
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
                       boxShadow: isDetected
                           ? [
                               BoxShadow(
@@ -1074,14 +969,14 @@ class ScannerViewState extends State<ScannerView>
                               ),
                             ]
                           : isStabilizing
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                                    blurRadius: 16,
-                                    spreadRadius: 2,
-                                  ),
-                                ]
-                              : null,
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                                blurRadius: 16,
+                                spreadRadius: 2,
+                              ),
+                            ]
+                          : null,
                     ),
                   ),
                 ),
@@ -1096,15 +991,10 @@ class ScannerViewState extends State<ScannerView>
                 constraints: const BoxConstraints(maxWidth: 250),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppTheme.surfaceDock.withValues(alpha: 0.94),
+                  color: AppTheme.carbonBlack.withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDetected ? AppTheme.accentCoral : const Color(0xFFF59E0B),
-                    width: 1.8,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x66000000), blurRadius: 14, spreadRadius: 1),
-                  ],
+                  border: Border.all(color: isDetected ? AppTheme.accentCoral : const Color(0xFFF59E0B), width: 1.8),
+                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, spreadRadius: 1)],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1162,94 +1052,6 @@ class ScannerViewState extends State<ScannerView>
               ),
             ),
 
-          // 3b. Live OCR text pill / Expiry candidate banner
-          if (widget.mode == ScannerMode.expiry)
-            Positioned(
-              left: 20,
-              right: 20,
-              top: (MediaQuery.of(context).size.height / 2) + 155,
-              child: Center(
-                child: _suggestedExpiryDate != null
-                    ? GestureDetector(
-                        onTap: () async {
-                          _transitionTo(CameraFlowState.detected);
-                          await FeedbackService.success();
-                          try {
-                            await widget.onExpiryScanned?.call(_suggestedExpiryDate!, false);
-                          } finally {
-                            if (mounted && _flowState == CameraFlowState.detected) {
-                              _cooldownTimer = Timer(const Duration(milliseconds: 1200), () {
-                                if (mounted && _flowState == CameraFlowState.detected) {
-                                  resetScanner();
-                                }
-                              });
-                            }
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade700.withValues(alpha: 0.95),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.white, width: 2),
-                            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 8)],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.check_circle, color: Colors.white, size: 22),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Data: ${DateFormat('dd/MM/yyyy').format(_suggestedExpiryDate!)} (Toque para usar)',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _liveOcrPreview != null ? Icons.visibility : Icons.center_focus_strong,
-                              color: _liveOcrPreview != null ? Colors.amberAccent : Colors.white70,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _liveOcrPreview != null
-                                    ? 'Lendo: "${_liveOcrPreview!.length > 35 ? '${_liveOcrPreview!.substring(0, 35)}...' : _liveOcrPreview}"'
-                                    : 'Mantenha a garrafa a ~30 cm para focar',
-                                style: TextStyle(
-                                  color: _liveOcrPreview != null ? Colors.amberAccent : Colors.white70,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-            ),
-
           // 4. Top guidance banner & Torch button
           SafeArea(
             child: Padding(
@@ -1262,7 +1064,8 @@ class ScannerViewState extends State<ScannerView>
                       IconButton.filledTonal(
                         iconSize: 28,
                         icon: const Icon(Icons.close),
-                        onPressed: widget.onManualFallback,
+                        tooltip: l10n.btnBack,
+                        onPressed: widget.onClose ?? widget.onManualFallback,
                       ),
                       IconButton.filledTonal(
                         iconSize: 28,
@@ -1273,9 +1076,7 @@ class ScannerViewState extends State<ScannerView>
                   ),
                   const SizedBox(height: 12),
                   ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width - 32,
-                    ),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width - 32),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       curve: Curves.easeInOut,
@@ -1287,33 +1088,23 @@ class ScannerViewState extends State<ScannerView>
                           color: isDetected
                               ? const Color(0xFF4ADE80)
                               : isStabilizing
-                                  ? const Color(0xFFFBBF24)
-                                  : Colors.white24,
+                              ? const Color(0xFFFBBF24)
+                              : Colors.white24,
                           width: (isDetected || isStabilizing) ? 1.5 : 1.0,
                         ),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black45, blurRadius: 8, spreadRadius: 1),
-                        ],
+                        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 8, spreadRadius: 1)],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            _buildStatusBannerIcon(),
-                            color: Colors.white,
-                            size: 20,
-                          ),
+                          Icon(_buildStatusBannerIcon(), color: Colors.white, size: 20),
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
                               _buildStatusBannerText(l10n),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1336,29 +1127,12 @@ class ScannerViewState extends State<ScannerView>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (widget.mode == ScannerMode.expiry) ...[
-                      FilledButton.icon(
-                        onPressed: _captureStillPhotoForOcr,
-                        icon: const Icon(Icons.camera_alt, size: 28),
-                        label: const Text(
-                          'Tirar foto da validade',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: theme.colorScheme.primary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(60),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                          elevation: 4,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
+                    for (final action in widget.extraActions) ...[action, const SizedBox(height: 12)],
                     FilledButton.icon(
                       onPressed: widget.onManualFallback,
-                      icon: const Icon(Icons.keyboard, size: 26),
+                      icon: Icon(widget.manualIcon ?? Icons.keyboard_outlined, size: 26),
                       label: Text(
-                        l10n.btnManualInput,
+                        widget.manualLabel ?? l10n.btnManualInput,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       style: FilledButton.styleFrom(
@@ -1386,9 +1160,7 @@ class _ViewfinderCornersPainter extends CustomPainter {
   static const double strokeWidth = 3.5;
   static const double cornerRadius = 24.0;
 
-  const _ViewfinderCornersPainter({
-    required this.color,
-  });
+  const _ViewfinderCornersPainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1438,4 +1210,10 @@ class _ViewfinderCornersPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ViewfinderCornersPainter oldDelegate) => color != oldDelegate.color;
+}
+
+/// Camera tracing is chatty (every state change), so it
+/// is kept out of release builds.
+void _debugLog(String message) {
+  if (kDebugMode) debugPrint(message);
 }

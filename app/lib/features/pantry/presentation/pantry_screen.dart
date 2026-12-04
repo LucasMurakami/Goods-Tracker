@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,14 +7,19 @@ import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
 import 'package:dispensa_livre/core/widgets/big_button.dart';
+import 'package:dispensa_livre/core/widgets/confirm_dialog.dart';
+import 'package:dispensa_livre/core/widgets/expiry_display.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/core/widgets/product_thumb.dart';
 import 'package:dispensa_livre/core/widgets/status_badge.dart';
+import 'package:dispensa_livre/core/widgets/undo_snackbar.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
 import 'package:dispensa_livre/features/categories/presentation/category_selection_sheet.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
+import 'package:dispensa_livre/features/pantry/presentation/widgets/pantry_home_widgets.dart';
 
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
@@ -24,74 +28,39 @@ class PantryScreen extends ConsumerStatefulWidget {
   ConsumerState<PantryScreen> createState() => _PantryScreenState();
 }
 
-class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerProviderStateMixin {
+class _PantryScreenState extends ConsumerState<PantryScreen> {
   late TextEditingController _searchController;
-  late AnimationController _filterAnimController;
-  late Animation<double> _filterAnimation;
   final Set<int> _expandedProductIds = {};
   bool _isSelectionMode = false;
   final Set<int> _selectedItemIds = {};
-  bool _filtersVisible = true;
-  bool _showExpiryNotification = true;
-  Timer? _notificationDismissTimer;
 
   List<Map<String, String>> get _categories => AppCategories.filterItems;
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController(
-      text: ref.read(pantrySearchQueryProvider),
-    );
-    _filterAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-      value: _filtersVisible ? 1.0 : 0.0,
-    );
-    _filterAnimation = CurvedAnimation(
-      parent: _filterAnimController,
-      curve: Curves.easeInOutCubic,
-    );
+    _searchController = TextEditingController(text: ref.read(pantrySearchQueryProvider));
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _filterAnimController.dispose();
-    _notificationDismissTimer?.cancel();
     super.dispose();
   }
 
-  void _toggleFilters() {
-    FeedbackService.selection();
-    setState(() {
-      _filtersVisible = !_filtersVisible;
-      if (_filtersVisible) {
-        _filterAnimController.forward();
-      } else {
-        _filterAnimController.reverse();
-      }
-    });
-  }
-
-  String _formatQuantity(PantryItemWithProduct item, AppLocalizations l10n) {
-    final qty = item.item.quantity;
-    final unit = qty > 1 ? l10n.unitPlural : l10n.unitSingle;
-    final label = item.product.quantityLabel;
-    if (label != null && label.trim().isNotEmpty) {
-      return '$qty $unit • ${label.trim()}';
-    }
-    return '$qty $unit';
-  }
-
+  /// "8 unidades • 1 L" — how many, and the package size when known.
   String _formatGroupQuantity(GroupedPantryItem group, AppLocalizations l10n) {
-    final qty = group.totalQuantity;
-    final unit = qty > 1 ? l10n.unitPlural : l10n.unitSingle;
     final label = group.product.quantityLabel;
-    if (label != null && label.trim().isNotEmpty) {
-      return 'Total: $qty $unit • ${label.trim()}';
-    }
-    return 'Total: $qty $unit';
+    return [
+      l10n.unitCount(group.totalQuantity),
+      if (label != null && label.trim().isNotEmpty) label.trim(),
+    ].join(' • ');
+  }
+
+  /// Where the product is kept. Batches in several places show each one.
+  String _formatGroupLocations(GroupedPantryItem group, AppLocalizations l10n) {
+    final keys = group.batches.map((b) => b.item.location).toSet().toList();
+    return keys.map((k) => _getLocationLabel(k, l10n)).join(', ');
   }
 
   String _getLocationLabel(String location, AppLocalizations l10n) {
@@ -122,17 +91,27 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
     }
   }
 
+  bool _needsAttentionNow(GroupedPantryItem group, DateTime now) {
+    final urgency = ExpiryStatus.calculateUrgency(
+      today: now,
+      expirationDate: group.nearestExpiry,
+      categoryKey: group.product.categoryKey,
+    );
+    return urgency == ExpiryUrgency.expired || urgency == ExpiryUrgency.urgent;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final clock = ref.watch(clockProvider);
     final now = clock.now();
     final itemsAsync = ref.watch(activePantryItemsProvider);
+    final allItems = ref.watch(allActivePantryItemsStreamProvider).asData?.value ?? const [];
     final groupedAsync = ref.watch(groupedActivePantryItemsProvider);
     final selectedLocFilter = ref.watch(pantryLocationFilterProvider);
     final selectedCatFilter = ref.watch(pantryCategoryFilterProvider);
     final searchQuery = ref.watch(pantrySearchQueryProvider);
+    final sort = ref.watch(pantrySortProvider);
     final viewMode = ref.watch(pantryViewModeProvider);
     final locationCounts = ref.watch(pantryLocationCountsProvider);
 
@@ -152,10 +131,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                   onPressed: _exitSelectionMode,
                 ),
                 title: Text(
-                  '${_selectedItemIds.length} selecionados',
+                  l10n.homeSelectedCount(_selectedItemIds.length),
                   style: const TextStyle(
                     fontFamily: AppTheme.fontFamily,
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.carbonBlack,
                   ),
@@ -167,824 +146,510 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                       final allSelected = allIds.isNotEmpty && allIds.every(_selectedItemIds.contains);
                       return TextButton(
                         onPressed: () => _toggleSelectAll(items),
+                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                         child: Text(
                           allSelected ? l10n.bulkDeselectAll : l10n.bulkSelectAll,
                           style: const TextStyle(
                             fontFamily: AppTheme.fontFamily,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                            color: AppTheme.carbonBlack,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: AppTheme.brandRed,
                           ),
                         ),
                       );
                     },
                     orElse: () => const SizedBox.shrink(),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_sweep_outlined, color: AppTheme.swissRed, size: 26),
-                    tooltip: l10n.bulkRemoveAction,
-                    onPressed: _selectedItemIds.isEmpty
-                        ? null
-                        : () => _confirmBulkRemove(context, ref.read(pantryRepositoryProvider), l10n),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-              )
-            : AppBar(
-                title: Text(
-                  l10n.navPantry,
-                  style: theme.textTheme.headlineMedium,
-                ),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.settings_outlined, size: 28),
-                    tooltip: l10n.settingsTitle,
-                    onPressed: () => context.push('/settings'),
-                  ),
                   const SizedBox(width: 8),
                 ],
-              ),
-        bottomNavigationBar: _isSelectionMode
-            ? SafeArea(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(top: BorderSide(color: AppTheme.borderHairline, width: 1.0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x0F000000),
-                        offset: Offset(0, -2),
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_selectedItemIds.length} selecionados',
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.carbonBlack,
-                              ),
-                            ),
-                            Text(
-                              _selectedItemIds.isEmpty
-                                  ? 'Toque nos itens para selecionar'
-                                  : 'Remover da despensa ativa',
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 12,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.swissRed,
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-                        label: Text(
-                          'Remover (${_selectedItemIds.length})',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                          ),
-                        ),
-                        onPressed: _selectedItemIds.isEmpty
-                            ? null
-                            : () => _confirmBulkRemove(context, ref.read(pantryRepositoryProvider), l10n),
-                      ),
-                    ],
-                  ),
-                ),
               )
             : null,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: itemsAsync.when(
-            data: (items) {
-              // Summary Counters
-              int expiredCount = 0;
-              int urgentCount = 0;
-              for (final it in items) {
-                final urgency = ExpiryStatus.calculateUrgency(
-                  today: now,
-                  expirationDate: it.item.expirationDate,
-                  categoryKey: it.product.categoryKey,
-                );
-                if (urgency == ExpiryUrgency.expired) {
-                  expiredCount++;
-                } else if (urgency == ExpiryUrgency.urgent) {
-                  urgentCount++;
-                }
-              }
+        bottomNavigationBar: _isSelectionMode ? _buildSelectionBar(l10n) : null,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: Builder(
+                builder: (context) {
+                  final items = itemsAsync.asData?.value;
+                  final groups = groupedAsync.asData?.value ?? const <GroupedPantryItem>[];
+                  final isFiltered = searchQuery.isNotEmpty || selectedLocFilter != 'all' || selectedCatFilter != 'all';
 
-              if ((expiredCount > 0 || urgentCount > 0) && _showExpiryNotification && _notificationDismissTimer == null) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _notificationDismissTimer == null) {
-                    _notificationDismissTimer = Timer(const Duration(seconds: 4), () {
-                      if (mounted) setState(() => _showExpiryNotification = false);
-                    });
-                  }
-                });
-              }
+                  // A–Z is one alphabetical list; by expiry, what needs using
+                  // now gets its own shelf on top.
+                  final byName = sort == 'name';
+                  final useFirst = byName
+                      ? const <GroupedPantryItem>[]
+                      : groups.where((g) => _needsAttentionNow(g, now)).toList();
+                  final rest = byName ? groups : groups.where((g) => !_needsAttentionNow(g, now)).toList();
 
-              final groups = groupedAsync.asData?.value ?? const [];
-
-              return CustomScrollView(
-                slivers: [
-                  if ((expiredCount > 0 || urgentCount > 0) && _showExpiryNotification && !_isSelectionMode)
-                    SliverToBoxAdapter(
-                      child: _buildExpiryNotificationBanner(context, expiredCount, urgentCount, l10n),
-                    ),
-
-                  if (!_isSelectionMode)
-                    SliverToBoxAdapter(
-                      child: _buildSearchAndFilterSection(
-                        context: context,
-                        ref: ref,
-                        selectedCatFilter: selectedCatFilter,
-                        selectedLocFilter: selectedLocFilter,
-                        locationCounts: locationCounts,
-                        searchQuery: searchQuery,
-                        l10n: l10n,
-                      ),
-                    ),
-
-                  if (items.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _buildEmptyState(
-                        context,
-                        l10n,
-                        searchQuery.isNotEmpty || selectedLocFilter != 'all' || selectedCatFilter != 'all',
-                      ),
-                    )
-                  else if (viewMode == 'grid')
-                    _buildProductSliverGrid(groups, now, l10n)
-                  else
-                    _buildProductSliverList(groups, now, l10n),
-                ],
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) => Center(child: Text('Erro ao carregar dispensa: $err')),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-  Widget _buildExpiryNotificationBanner(
-    BuildContext context,
-    int expiredCount,
-    int urgentCount,
-    AppLocalizations l10n,
-  ) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderHairline),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 3.5,
-            height: 22,
-            decoration: BoxDecoration(
-              color: expiredCount > 0 ? AppTheme.swissRed : AppTheme.statusAttention,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              [
-                if (expiredCount > 0) l10n.summaryExpired(expiredCount),
-                if (urgentCount > 0) l10n.summaryExpiringSoon(urgentCount),
-              ].join(' • '),
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: expiredCount > 0 ? AppTheme.swissRed : AppTheme.statusAttention,
-                letterSpacing: 0.1,
-              ),
-            ),
-          ),
-          InkWell(
-            onTap: () => context.push('/alerts'),
-            borderRadius: BorderRadius.circular(6),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Text(
-                'Ver em Avisos →',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.carbonBlack,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          InkWell(
-            onTap: () {
-              _notificationDismissTimer?.cancel();
-              setState(() => _showExpiryNotification = false);
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: const Padding(
-              padding: EdgeInsets.all(4),
-              child: Icon(Icons.close, size: 16, color: AppTheme.textMuted),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchAndFilterSection({
-    required BuildContext context,
-    required WidgetRef ref,
-    required String selectedCatFilter,
-    required String selectedLocFilter,
-    required LocationItemCounts locationCounts,
-    required String searchQuery,
-    required AppLocalizations l10n,
-  }) {
-    final hasActiveExtraFilters = selectedLocFilter != 'all' || selectedCatFilter != 'all';
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 1. Search Bar (Full width, ALWAYS VISIBLE!)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-          child: TextField(
-            controller: _searchController,
-            onChanged: (text) => ref.read(pantrySearchQueryProvider.notifier).setQuery(text),
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.textPrimary,
-            ),
-            decoration: InputDecoration(
-              hintText: l10n.searchHint,
-              hintStyle: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                color: AppTheme.textMuted,
-                fontSize: 14,
-              ),
-              prefixIcon: const Icon(Icons.search, size: 20, color: AppTheme.textSecondary),
-              suffixIcon: searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(pantrySearchQueryProvider.notifier).clear();
-                      },
-                    )
-                  : null,
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.borderHairline),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.borderHairline),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
-              ),
-            ),
-          ),
-        ),
-
-        // 2. Persistent Filter Toggle Row (ALWAYS in the exact same place!)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                hasActiveExtraFilters ? 'Filtros ativos' : 'Filtros da Dispensa',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textSecondary,
-                ),
-              ),
-              InkWell(
-                key: ValueKey(_filtersVisible ? 'hide_filters_button' : 'show_filters_button'),
-                onTap: _toggleFilters,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  key: const ValueKey('toggle_filters_button'),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _filtersVisible ? const Color(0xFFF3F4F6) : Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: hasActiveExtraFilters ? AppTheme.carbonBlack : AppTheme.borderHairline,
-                      width: hasActiveExtraFilters ? 1.4 : 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _filtersVisible ? Icons.filter_list_off : Icons.filter_list,
-                        size: 15,
-                        color: AppTheme.carbonBlack,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _filtersVisible ? 'Ocultar filtros' : 'Mostrar filtros',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.carbonBlack,
-                        ),
-                      ),
-                      if (hasActiveExtraFilters && !_filtersVisible) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppTheme.carbonBlack,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'Ativos',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
+                  return CustomScrollView(
+                    slivers: [
+                      if (!_isSelectionMode) ...[
+                        SliverToBoxAdapter(child: _buildHeader(context, allItems, now, l10n)),
+                        SliverToBoxAdapter(child: _buildSearchField(searchQuery, l10n)),
+                        SliverToBoxAdapter(child: _buildLocationRow(selectedLocFilter, locationCounts, l10n)),
+                        SliverToBoxAdapter(
+                          child: _buildChipRow(
+                            context: context,
+                            selectedCatFilter: selectedCatFilter,
+                            selectedLocFilter: selectedLocFilter,
+                            hasItems: items != null && items.isNotEmpty,
+                            l10n: l10n,
                           ),
                         ),
                       ],
-                      const SizedBox(width: 3),
-                      AnimatedRotation(
-                        turns: _filtersVisible ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 280),
-                        child: const Icon(Icons.keyboard_arrow_down, size: 16, color: AppTheme.carbonBlack),
-                      ),
+                      if (itemsAsync.hasError && items == null)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(32),
+                              child: Text(
+                                l10n.loadError,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 18, color: AppTheme.textSecondary),
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (items == null)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (items.isEmpty)
+                        SliverFillRemaining(hasScrollBody: false, child: _buildEmptyState(context, l10n, isFiltered))
+                      else ...[
+                        if (useFirst.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: ShelfTitle(
+                              title: '${l10n.homeUseFirstTitle} (${useFirst.length})',
+                              subtitle: l10n.homeUseFirstSubtitle,
+                            ),
+                          ),
+                          _buildGroupsSliver(useFirst, viewMode, now, l10n),
+                        ],
+                        if (rest.isNotEmpty) ...[
+                          if (useFirst.isNotEmpty && (_isSelectionMode || isFiltered))
+                            const SliverToBoxAdapter(
+                              child: Padding(padding: EdgeInsets.only(top: 16), child: SectionBand()),
+                            ),
+                          SliverToBoxAdapter(
+                            child: ShelfTitle(
+                              title:
+                                  '${byName
+                                      ? l10n.homeAzTitle
+                                      : useFirst.isEmpty
+                                      ? l10n.homeAllTitle
+                                      : l10n.homeRestTitle} (${rest.length})',
+                            ),
+                          ),
+                          _buildGroupsSliver(rest, viewMode, now, l10n),
+                        ],
+                        const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                      ],
                     ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // 3. Smooth Top-Down / Bottom-Up Animated Filter Content
-        SizeTransition(
-          sizeFactor: _filterAnimation,
-          alignment: Alignment.topCenter,
-          child: FadeTransition(
-            opacity: _filterAnimation,
-            child: AnimatedBuilder(
-              animation: _filterAnimation,
-              builder: (context, child) {
-                if (_filterAnimation.value == 0.0) {
-                  return const SizedBox.shrink();
-                }
-                return child!;
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Storage Locations selector (Onde estão guardados, com os nomes dentro, full size)
-                  _buildStorageLocationsSelector(selectedLocFilter, locationCounts, l10n),
-
-                  const SizedBox(height: 6),
-
-                  // Category Button (Full size na largura, verticalmente)
-                  _buildCategoryButtonFullWidth(context, ref, selectedCatFilter, selectedLocFilter, l10n),
-
-                  const SizedBox(height: 8),
-                ],
+                  );
+                },
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildStorageLocationsSelector(
-    String selectedLocFilter,
-    LocationItemCounts counts,
-    AppLocalizations l10n,
-  ) {
-    final locations = [
-      {'key': 'all', 'label': l10n.filterAll, 'icon': Icons.inventory_2_outlined, 'count': counts.total},
-      {'key': 'pantry', 'label': l10n.locationPantry, 'icon': Icons.shelves, 'count': counts.pantry},
-      {'key': 'fridge', 'label': l10n.locationFridge, 'icon': Icons.kitchen, 'count': counts.fridge},
-      {'key': 'freezer', 'label': l10n.locationFreezer, 'icon': Icons.ac_unit, 'count': counts.freezer},
-      {'key': 'lavabo', 'label': l10n.locationLavabo, 'icon': Icons.clean_hands_outlined, 'count': counts.lavabo},
+  Widget _buildGroupsSliver(List<GroupedPantryItem> groups, String viewMode, DateTime now, AppLocalizations l10n) {
+    return viewMode == 'grid' ? _buildProductSliverGrid(groups, now, l10n) : _buildProductSliverList(groups, now, l10n);
+  }
+
+  Widget _buildSelectionBar(AppLocalizations l10n) {
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppTheme.borderHairline, width: 1.0)),
+          boxShadow: [BoxShadow(color: Color(0x0F000000), offset: Offset(0, -2), blurRadius: 8)],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.homeSelectedCount(_selectedItemIds.length),
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.carbonBlack,
+                    ),
+                  ),
+                  Text(
+                    _selectedItemIds.isEmpty ? l10n.bulkHintTapItems : l10n.bulkHintRemove,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 15,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.swissRed,
+                minimumSize: const Size(0, 52),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 22),
+              label: Text(
+                l10n.bulkRemoveButton(_selectedItemIds.length),
+                style: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w800, fontSize: 17),
+              ),
+              onPressed: _selectedItemIds.isEmpty
+                  ? null
+                  : () => _confirmBulkRemove(context, ref.read(pantryRepositoryProvider), l10n),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Title, how many products are kept, and a persistent, tappable status
+  /// strip (seniors need time to read it, so it never disappears on its own).
+  Widget _buildHeader(BuildContext context, List<PantryItemWithProduct> allItems, DateTime now, AppLocalizations l10n) {
+    int expiredCount = 0;
+    int urgentCount = 0;
+    for (final it in allItems) {
+      final urgency = ExpiryStatus.calculateUrgency(
+        today: now,
+        expirationDate: it.item.expirationDate,
+        categoryKey: it.product.categoryKey,
+      );
+      if (urgency == ExpiryUrgency.expired) {
+        expiredCount++;
+      } else if (urgency == ExpiryUrgency.urgent) {
+        urgentCount++;
+      }
+    }
+    final hasProblems = expiredCount > 0 || urgentCount > 0;
+    final stripColor = expiredCount > 0 ? AppTheme.statusExpired : AppTheme.statusUrgent;
+    final stripBg = expiredCount > 0 ? AppTheme.statusExpiredBg : AppTheme.statusUrgentBg;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.navPantry,
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    if (allItems.isNotEmpty) const SizedBox(height: 2),
+                    if (allItems.isNotEmpty)
+                      Text(
+                        l10n.summaryTotal(allItems.length),
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.settings_outlined, size: 28),
+                tooltip: l10n.settingsTitle,
+                style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                onPressed: () => context.push('/settings'),
+              ),
+            ],
+          ),
+          if (allItems.isNotEmpty && hasProblems)
+            Padding(
+              padding: const EdgeInsets.only(right: 8, top: 12),
+              child: Material(
+                color: stripBg,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => context.go('/alerts'),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 60),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: stripColor, shape: BoxShape.circle),
+                            child: const Icon(Icons.priority_high_rounded, color: Colors.white, size: 24),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Each count stays whole: lines break between
+                                // "1 vencido" and "2 vencem logo", never inside.
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 2,
+                                  children: [
+                                    for (final (i, part) in [
+                                      if (expiredCount > 0) l10n.summaryExpired(expiredCount),
+                                      if (urgentCount > 0) l10n.summaryExpiringSoon(urgentCount),
+                                    ].indexed)
+                                      Text(
+                                        i == 0 ? part : '• $part',
+                                        style: TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.3,
+                                          color: stripColor,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.homeSeeAlerts,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w400,
+                                    decoration: TextDecoration.underline,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppTheme.textPrimary, size: 28),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField(String searchQuery, AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (text) => ref.read(pantrySearchQueryProvider.notifier).setQuery(text),
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: l10n.searchHint,
+          prefixIcon: const Padding(
+            padding: EdgeInsets.only(left: 14, right: 8),
+            child: Icon(Icons.search_rounded, size: 26, color: AppTheme.brandRed),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 22),
+                  tooltip: l10n.homeClearFilters,
+                  onPressed: () {
+                    _searchController.clear();
+                    ref.read(pantrySearchQueryProvider.notifier).clear();
+                  },
+                )
+              : null,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(28),
+            borderSide: const BorderSide(color: AppTheme.carbonBlack, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocationRow(String selectedLocFilter, LocationItemCounts counts, AppLocalizations l10n) {
+    final locations = <(String, String, IconData, int)>[
+      ('all', l10n.filterAll, Icons.grid_view_rounded, counts.total),
+      ('pantry', l10n.locationPantry, Icons.shelves, counts.pantry),
+      ('fridge', l10n.locationFridge, Icons.kitchen, counts.fridge),
+      ('freezer', l10n.locationFreezer, Icons.ac_unit, counts.freezer),
+      ('lavabo', l10n.locationLavabo, Icons.clean_hands_outlined, counts.lavabo),
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // On wide screens (>= 600px), display 5 buttons in 1 row
-          if (constraints.maxWidth >= 600) {
-            return Row(
-              children: [
-                for (int i = 0; i < locations.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: _buildLocationPillButton(
-                      loc: locations[i],
-                      isSelected: selectedLocFilter == locations[i]['key'],
-                    ),
-                  ),
-                ],
-              ],
-            );
-          }
-
-          // On mobile screens (< 600px), display 2 rows: 3 on top, 2 on bottom, both full width
-          final topRow = locations.sublist(0, 3);
-          final bottomRow = locations.sublist(3);
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  for (int i = 0; i < topRow.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(
-                      child: _buildLocationPillButton(
-                        loc: topRow[i],
-                        isSelected: selectedLocFilter == topRow[i]['key'],
-                      ),
-                    ),
-                  ],
-                ],
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+      child: Row(
+        children: [
+          for (final (key, label, icon, count) in locations)
+            Expanded(
+              child: LocationTile(
+                label: label,
+                icon: icon,
+                count: count,
+                isSelected: selectedLocFilter == key,
+                onTap: () {
+                  FeedbackService.selection();
+                  ref.read(pantryLocationFilterProvider.notifier).setFilter(key);
+                },
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (int i = 0; i < bottomRow.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(
-                      child: _buildLocationPillButton(
-                        loc: bottomRow[i],
-                        isSelected: selectedLocFilter == bottomRow[i]['key'],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          );
-        },
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildLocationPillButton({
-    required Map<String, dynamic> loc,
-    required bool isSelected,
-  }) {
-    final key = loc['key'] as String;
-    final label = loc['label'] as String;
-    final icon = loc['icon'] as IconData;
-    final count = loc['count'] as int;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          FeedbackService.selection();
-          ref.read(pantryLocationFilterProvider.notifier).setFilter(key);
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.carbonBlack : Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? AppTheme.carbonBlack : AppTheme.borderHairline,
-              width: 1.0,
-            ),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 15,
-                  color: isSelected ? Colors.white : AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? Colors.white : AppTheme.carbonBlack,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0x33FFFFFF) : const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: isSelected
-                          ? Colors.white
-                          : (count > 0 ? AppTheme.carbonBlack : AppTheme.textMuted),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCountdownBlock({
-    required DateTime? expiry,
-    required DateTime now,
+  Widget _buildChipRow({
+    required BuildContext context,
+    required String selectedCatFilter,
+    required String selectedLocFilter,
+    required bool hasItems,
     required AppLocalizations l10n,
   }) {
-    String topText;
-    String bottomText;
-    Color accentColor;
+    final isCatFiltered = selectedCatFilter != 'all';
 
-    if (expiry == null) {
-      topText = '—';
-      bottomText = 'S/ DATA';
-      accentColor = AppTheme.textMuted;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: expiry);
-      if (days < 0) {
-        topText = '${-days}d';
-        bottomText = 'VENCIDO';
-        accentColor = AppTheme.swissRed;
-      } else if (days == 0) {
-        topText = '00';
-        bottomText = 'HOJE';
-        accentColor = AppTheme.swissRed;
-      } else if (days == 1) {
-        topText = '01';
-        bottomText = 'AMANHÃ';
-        accentColor = AppTheme.statusUrgent;
-      } else if (days <= 5) {
-        topText = days.toString().padLeft(2, '0');
-        bottomText = 'DIAS';
-        accentColor = AppTheme.statusAttention;
-      } else {
-        topText = days.toString().padLeft(2, '0');
-        bottomText = 'DIAS';
-        accentColor = AppTheme.carbonBlack;
-      }
-    }
-
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accentColor.withValues(alpha: 0.25), width: 1.0),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                topText,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  color: accentColor,
-                  height: 1.1,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                bottomText,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w800,
-                  color: accentColor,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          PillChip(
+            label: isCatFiltered ? _getCategoryLabel(selectedCatFilter) : l10n.chipCategory,
+            icon: isCatFiltered ? ProductThumb.getCategoryIcon(selectedCatFilter) : Icons.tune_rounded,
+            isActive: isCatFiltered,
+            showDropdown: true,
+            onTap: () => _showCategorySheet(context, ref, selectedCatFilter, selectedLocFilter),
+            onClear: isCatFiltered
+                ? () {
+                    FeedbackService.selection();
+                    ref.read(pantryCategoryFilterProvider.notifier).setCategory('all');
+                  }
+                : null,
+            clearTooltip: l10n.chipClearCategory,
           ),
-        ),
+          PillChip(
+            label: ref.watch(pantrySortProvider) == 'name' ? l10n.sortChipName : l10n.sortChipExpiry,
+            icon: Icons.swap_vert_rounded,
+            showDropdown: true,
+            onTap: () => _showSortSheet(context),
+          ),
+          if (hasItems)
+            PillChip(
+              label: l10n.chipSelect,
+              icon: Icons.check_circle_outline_rounded,
+              onTap: () => _enterSelectionMode(),
+            ),
+        ],
       ),
     );
   }
 
   String _getCategoryLabel(String key) {
-    final match = _categories.firstWhere(
-      (c) => c['key'] == key,
-      orElse: () => {'key': key, 'label': key},
-    );
+    final match = _categories.firstWhere((c) => c['key'] == key, orElse: () => {'key': key, 'label': key});
     return match['label']!;
   }
 
-  Widget _buildCategoryButtonFullWidth(
-    BuildContext context,
-    WidgetRef ref,
-    String selectedCatFilter,
-    String selectedLocFilter,
-    AppLocalizations l10n,
-  ) {
-    final isFiltered = selectedCatFilter != 'all';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showCategorySheet(context, ref, selectedCatFilter, selectedLocFilter),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: isFiltered ? const Color(0xFFF3F4F6) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isFiltered ? AppTheme.carbonBlack : AppTheme.borderHairline,
-                width: isFiltered ? 1.4 : 1.0,
-              ),
-            ),
-            child: Row(
+  void _showSortSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final current = ref.read(pantrySortProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        Widget option(String key, String label, IconData icon) => SelectTile(
+          label: label,
+          icon: icon,
+          selected: current == key,
+          expand: true,
+          minHeight: 64,
+          onTap: () {
+            FeedbackService.selection();
+            ref.read(pantrySortProvider.notifier).setSort(key);
+            Navigator.pop(ctx);
+          },
+        );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  isFiltered ? ProductThumb.getCategoryIcon(selectedCatFilter) : Icons.tune_rounded,
-                  size: 18,
-                  color: AppTheme.carbonBlack,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
+                Semantics(
+                  header: true,
                   child: Text(
-                    isFiltered ? _getCategoryLabel(selectedCatFilter) : l10n.filterByCategory,
-                    style: TextStyle(
+                    l10n.sortSheetTitle,
+                    style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: 13.5,
-                      fontWeight: isFiltered ? FontWeight.w800 : FontWeight.w600,
-                      color: AppTheme.carbonBlack,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (isFiltered) ...[
-                  InkWell(
-                    onTap: () {
-                      FeedbackService.selection();
-                      ref.read(pantryCategoryFilterProvider.notifier).setCategory('all');
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.carbonBlack,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Limpar',
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(Icons.close, size: 12, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  const Text(
-                    'Todas',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppTheme.textMuted),
-                ],
+                const SizedBox(height: 16),
+                option('expiry', l10n.sortOptionExpiry, Icons.event_rounded),
+                const SizedBox(height: 10),
+                option('name', l10n.sortOptionName, Icons.sort_by_alpha_rounded),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  void _showCategorySheet(
-    BuildContext context,
-    WidgetRef ref,
-    String selectedCatFilter,
-    String selectedLocFilter,
-  ) {
+  void _showCategorySheet(BuildContext context, WidgetRef ref, String selectedCatFilter, String selectedLocFilter) {
     final l10n = AppLocalizations.of(context);
 
-    String locationLabel;
-    switch (selectedLocFilter) {
-      case 'pantry':
-        locationLabel = l10n.locationPantry;
-        break;
-      case 'fridge':
-        locationLabel = l10n.locationFridge;
-        break;
-      case 'freezer':
-        locationLabel = l10n.locationFreezer;
-        break;
-      case 'lavabo':
-        locationLabel = l10n.locationLavabo;
-        break;
-      default:
-        locationLabel = 'Todos os locais';
-    }
+    final locationLabel = selectedLocFilter == 'all' ? l10n.allLocations : _getLocationLabel(selectedLocFilter, l10n);
 
     CategorySelectionSheet.show(
       context: context,
       selectedCategoryKey: selectedCatFilter,
       includeAllOption: true,
       title: l10n.filterByCategory,
-      subtitle: 'Filtrando dentro de: $locationLabel',
+      subtitle: l10n.filteringWithin(locationLabel),
       onSelected: (key) {
         ref.read(pantryCategoryFilterProvider.notifier).setCategory(key);
       },
@@ -1059,121 +724,39 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
       decoration: BoxDecoration(
         color: isSelected || isPartial ? AppTheme.swissRed : Colors.white,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: isSelected || isPartial ? AppTheme.swissRed : AppTheme.textMuted,
-          width: 2.0,
-        ),
+        border: Border.all(color: isSelected || isPartial ? AppTheme.swissRed : AppTheme.textMuted, width: 2.0),
       ),
       child: isSelected
           ? const Icon(Icons.check, size: 20, color: Colors.white)
           : isPartial
-              ? const Icon(Icons.remove, size: 20, color: Colors.white)
-              : null,
+          ? const Icon(Icons.remove, size: 20, color: Colors.white)
+          : null,
     );
   }
 
-  Future<void> _confirmBulkRemove(
-    BuildContext context,
-    PantryRepository repo,
-    AppLocalizations l10n,
-  ) async {
+  Future<void> _confirmBulkRemove(BuildContext context, PantryRepository repo, AppLocalizations l10n) async {
     final count = _selectedItemIds.length;
     if (count == 0) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [
-            const Icon(Icons.delete_sweep_outlined, color: AppTheme.swissRed, size: 26),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                l10n.bulkConfirmRemoveTitle(count),
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: AppTheme.carbonBlack,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          l10n.bulkConfirmRemoveMessage,
-          style: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 15,
-            color: AppTheme.textSecondary,
-            height: 1.35,
-          ),
-        ),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              l10n.btnCancel,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                color: AppTheme.carbonBlack,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.swissRed,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              count == 1 ? 'Sim, remover' : 'Sim, remover tudo',
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.bulkConfirmRemoveTitle(count),
+      message: l10n.bulkConfirmRemoveMessage,
+      confirmLabel: count == 1 ? l10n.bulkConfirmYesOne : l10n.bulkConfirmYesMany,
+      icon: Icons.delete_sweep_outlined,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       final idsToRemove = _selectedItemIds.toList();
       await FeedbackService.warning();
       await repo.bulkSoftDelete(idsToRemove);
       _exitSelectionMode();
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.bulkRemoveSuccess(count),
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            action: SnackBarAction(
-              label: l10n.actionUndo,
-              textColor: AppTheme.statusOk,
-              onPressed: () async {
-                await repo.bulkUndoStatus(idsToRemove);
-              },
-            ),
-            duration: const Duration(seconds: 4),
-          ),
+        showUndoSnackBar(
+          context,
+          message: l10n.bulkRemoveSuccess(count),
+          onUndo: () => repo.bulkUndoStatus(idsToRemove),
         );
       }
     }
@@ -1185,116 +768,39 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
     int index,
     AppLocalizations l10n,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        title: Row(
-          children: [
-            const Icon(Icons.delete_outline, color: AppTheme.swissRed, size: 24),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Remover Lote $index?',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: AppTheme.carbonBlack,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Deseja remover o Lote $index (${batch.item.quantity} ${batch.item.quantity > 1 ? l10n.unitPlural : l10n.unitSingle}) de "${batch.product.name}" da dispensa ativa?',
-          style: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 14,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              l10n.btnCancel,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                color: AppTheme.carbonBlack,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.swissRed,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              l10n.actionRemove,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.batchRemoveOneTitle(index),
+      message: l10n.batchRemoveOneMessage(batch.product.name, l10n.unitCount(batch.item.quantity)),
+      confirmLabel: l10n.actionRemove,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       await FeedbackService.warning();
       final repo = ref.read(pantryRepositoryProvider);
       await repo.softDeleteItem(batch.item.id);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Lote $index de "${batch.product.name}" removido da dispensa',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w600),
-            ),
-            action: SnackBarAction(
-              label: l10n.actionUndo,
-              textColor: AppTheme.statusOk,
-              onPressed: () async {
-                await repo.undoStatus(batch.item.id);
-              },
-            ),
-            duration: const Duration(seconds: 4),
-          ),
+        showUndoSnackBar(
+          context,
+          message: l10n.batchRemovedMany(1, batch.product.name),
+          onUndo: () => repo.undoStatus(batch.item.id),
         );
       }
     }
   }
 
-  Future<void> _showBatchRemovalSheet(
-    BuildContext context,
-    GroupedPantryItem group,
-    AppLocalizations l10n,
-  ) async {
+  Future<void> _showBatchRemovalSheet(BuildContext context, GroupedPantryItem group, AppLocalizations l10n) async {
     final selectedIds = await showModalBottomSheet<List<int>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (bottomSheetContext) {
         return _BatchRemovalBottomSheet(
           group: group,
           l10n: l10n,
+          now: ref.read(clockProvider).now(),
           onConfirmRemove: (ids) => Navigator.pop(bottomSheetContext, ids),
         );
       },
@@ -1313,137 +819,51 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
   ) async {
     if (selectedIds.isEmpty) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        title: Row(
-          children: [
-            const Icon(Icons.delete_outline, color: AppTheme.swissRed, size: 24),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                selectedIds.length == 1
-                    ? 'Remover 1 lote?'
-                    : 'Remover ${selectedIds.length} lotes?',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  color: AppTheme.carbonBlack,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Deseja remover ${selectedIds.length} lote(s) de "${group.product.name}" da dispensa ativa?',
-          style: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 14,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              l10n.btnCancel,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                color: AppTheme.carbonBlack,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.swissRed,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              l10n.actionRemove,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.batchRemoveManyTitle(selectedIds.length),
+      message: l10n.batchRemoveManyMessage(selectedIds.length, group.product.name),
+      confirmLabel: l10n.actionRemove,
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed && context.mounted) {
       await FeedbackService.warning();
       final repo = ref.read(pantryRepositoryProvider);
       await repo.bulkSoftDelete(selectedIds);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${selectedIds.length} lote(s) de "${group.product.name}" removido(s) da dispensa',
-              style: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w600),
-            ),
-            action: SnackBarAction(
-              label: l10n.actionUndo,
-              textColor: AppTheme.statusOk,
-              onPressed: () async {
-                await repo.bulkUndoStatus(selectedIds);
-              },
-            ),
-            duration: const Duration(seconds: 4),
-          ),
+        showUndoSnackBar(
+          context,
+          message: l10n.batchRemovedMany(selectedIds.length, group.product.name),
+          onUndo: () => repo.bulkUndoStatus(selectedIds),
         );
       }
     }
   }
 
-  Widget _buildProductSliverList(
-    List<GroupedPantryItem> groups,
-    DateTime now,
-    AppLocalizations l10n,
-  ) {
+  Widget _buildProductSliverList(List<GroupedPantryItem> groups, DateTime now, AppLocalizations l10n) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 0, 80),
+      padding: EdgeInsets.zero,
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-            final group = groups[index];
-            if (group.isGroup) {
-              return _buildGroupedItemCard(group, now, l10n);
-            }
-            return _buildItemCard(group.primaryBatch, now, l10n);
-          },
-          childCount: groups.length,
-        ),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final group = groups[index];
+          final card = _buildProductCard(group, now, l10n);
+          if (index == groups.length - 1) return card;
+          return Column(mainAxisSize: MainAxisSize.min, children: [card, const Divider(indent: 110, endIndent: 16)]);
+        }, childCount: groups.length),
       ),
     );
   }
 
-  Widget _buildProductSliverGrid(
-    List<GroupedPantryItem> groups,
-    DateTime now,
-    AppLocalizations l10n,
-  ) {
+  Widget _buildProductSliverGrid(List<GroupedPantryItem> groups, DateTime now, AppLocalizations l10n) {
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       sliver: SliverGrid(
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 240,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.85,
+          childAspectRatio: 0.75,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) => _buildGridCard(groups[index], now, l10n),
@@ -1453,66 +873,65 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildGroupedItemCard(GroupedPantryItem group, DateTime now, AppLocalizations l10n) {
-    final isExpanded = _expandedProductIds.contains(group.product.id);
+  /// One product in the list. A product bought on different dates
+  /// ("validades") is shown once; tapping it opens its purchases.
+  Widget _buildProductCard(GroupedPantryItem group, DateTime now, AppLocalizations l10n) {
+    final isGroup = group.isGroup;
+    final isExpanded = isGroup && _expandedProductIds.contains(group.product.id);
     final nearestExpiry = group.nearestExpiry;
-
     final urgency = ExpiryStatus.calculateUrgency(
       today: now,
       expirationDate: nearestExpiry,
       categoryKey: group.product.categoryKey,
     );
+    final statusLabel = ExpiryText.status(l10n, now, nearestExpiry);
 
-    String statusLabel;
-    if (nearestExpiry == null) {
-      statusLabel = l10n.statusNoDate;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: nearestExpiry);
-      if (days < 0) {
-        statusLabel = l10n.statusExpiredDaysAgo(-days);
-      } else if (days == 0) {
-        statusLabel = l10n.statusExpiresToday;
-      } else if (days == 1) {
-        statusLabel = l10n.statusExpiresTomorrow;
+    final batchIds = group.batches.map((b) => b.item.id).toSet();
+    final isFullySelected = batchIds.isNotEmpty && batchIds.every(_selectedItemIds.contains);
+    final isPartiallySelected = !isFullySelected && batchIds.any(_selectedItemIds.contains);
+
+    const metaStyle = TextStyle(
+      fontFamily: AppTheme.fontFamily,
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      height: 1.35,
+      color: AppTheme.textSecondary,
+    );
+
+    void onTap() {
+      if (_isSelectionMode) {
+        _toggleGroupSelection(group);
+      } else if (isGroup) {
+        FeedbackService.selection();
+        setState(() {
+          if (isExpanded) {
+            _expandedProductIds.remove(group.product.id);
+          } else {
+            _expandedProductIds.add(group.product.id);
+          }
+        });
       } else {
-        statusLabel = l10n.statusExpiresInDays(days);
+        context.push('/pantry/item/${group.primaryBatch.item.id}');
       }
     }
 
-    final batchIds = group.batches.map((b) => b.item.id).toSet();
-    final isGroupFullySelected = batchIds.isNotEmpty && batchIds.every(_selectedItemIds.contains);
-    final isGroupPartiallySelected = !isGroupFullySelected && batchIds.any(_selectedItemIds.contains);
-
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: (isGroupFullySelected || isGroupPartiallySelected)
-              ? AppTheme.swissRed
-              : AppTheme.borderHairline,
-          width: (isGroupFullySelected || isGroupPartiallySelected) ? 1.5 : 1.0,
-        ),
+        side: (isFullySelected || isPartiallySelected)
+            ? const BorderSide(color: AppTheme.swissRed, width: 2)
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              if (_isSelectionMode) {
-                _toggleGroupSelection(group);
-              } else {
-                setState(() {
-                  if (isExpanded) {
-                    _expandedProductIds.remove(group.product.id);
-                  } else {
-                    _expandedProductIds.add(group.product.id);
-                  }
-                });
-              }
-            },
+            onTap: onTap,
             onLongPress: () {
               if (!_isSelectionMode) {
                 _enterSelectionMode(group.batches.first.item.id);
@@ -1521,24 +940,21 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
               }
             },
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_isSelectionMode)
                     Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: _buildSelectionIndicator(
-                        isGroupFullySelected,
-                        isPartial: isGroupPartiallySelected,
-                      ),
+                      padding: const EdgeInsets.only(top: 22),
+                      child: _buildSelectionIndicator(isFullySelected, isPartial: isPartiallySelected),
                     ),
                   ProductThumb(
                     imageUrl: group.product.imageUrl,
                     photoPath: group.product.photoPath,
                     categoryKey: group.product.categoryKey,
                     size: 78,
-                    borderRadius: 12,
+                    borderRadius: 16,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1549,46 +965,44 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                           group.product.name,
                           style: const TextStyle(
                             fontFamily: AppTheme.fontFamily,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.textPrimary,
-                            letterSpacing: -0.2,
+                            height: 1.25,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 5),
-                        Wrap(
-                          spacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                        const SizedBox(height: 6),
+                        Text(
+                          isGroup
+                              ? '${_formatGroupQuantity(group, l10n)} • ${l10n.batchDatesCount(group.batchCount)}'
+                              : _formatGroupQuantity(group, l10n),
+                          style: metaStyle,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
                           children: [
-                            Text(
-                              '${group.batchCount} lotes',
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.carbonBlack,
-                              ),
+                            Icon(
+                              _getLocationIcon(group.primaryBatch.item.location),
+                              size: 18,
+                              color: AppTheme.textSecondary,
                             ),
-                            const Text(
-                              '•',
-                              style: TextStyle(color: AppTheme.textMuted),
-                            ),
-                            Text(
-                              _formatGroupQuantity(group, l10n),
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                _formatGroupLocations(group, l10n),
+                                style: metaStyle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Wrap(
-                          spacing: 6,
+                          spacing: 10,
+                          runSpacing: 6,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             StatusBadge(urgency: urgency, label: statusLabel),
@@ -1597,8 +1011,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                                 DateFormat('dd/MM/yyyy').format(nearestExpiry),
                                 style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
                                   color: AppTheme.textSecondary,
                                 ),
                               ),
@@ -1607,101 +1021,62 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Column(
-                    children: [
-                      _buildCountdownBlock(expiry: nearestExpiry, now: now, l10n: l10n),
-                      const SizedBox(height: 4),
-                      Icon(
-                        isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
-                        size: 20,
+                  if (!_isSelectionMode)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, top: 24),
+                      child: Icon(
+                        isGroup
+                            ? (isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded)
+                            : Icons.chevron_right_rounded,
+                        size: 30,
                         color: AppTheme.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
                 ],
               ),
             ),
           ),
           if (isExpanded) ...[
-            const Divider(height: 1, thickness: 1, color: AppTheme.borderHairline),
             Container(
-              color: const Color(0xFFFAFAFA),
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              color: AppTheme.surfaceSunken,
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.calendar_today_outlined, size: 15, color: AppTheme.textSecondary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Lotes com validades diferentes (${group.batchCount}):',
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Text(
+                      l10n.batchSectionTitle(group.batchCount),
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  for (int i = 0; i < group.batches.length; i++)
-                    _buildBatchTile(group.batches[i], i + 1, now, l10n),
+                  for (int i = 0; i < group.batches.length; i++) _buildBatchTile(group.batches[i], i + 1, now, l10n),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: _batchFooterButton(
+                          icon: Icons.add_circle_outline,
+                          label: l10n.batchAddAnother,
+                          color: AppTheme.carbonBlack,
                           onPressed: () {
                             ref.read(addProductControllerProvider.notifier).loadFromProduct(group.product);
                             context.push('/add/expiry');
                           },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                          ),
-                          icon: const Icon(Icons.add_circle_outline, size: 16, color: AppTheme.carbonBlack),
-                          label: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Adicionar lote',
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                                color: AppTheme.carbonBlack,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: _batchFooterButton(
+                          icon: Icons.delete_outline,
+                          label: l10n.batchRemoveSideBySide,
+                          color: AppTheme.swissRed,
                           onPressed: () => _showBatchRemovalSheet(context, group, l10n),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                          ),
-                          icon: const Icon(Icons.delete_outline, size: 16, color: AppTheme.swissRed),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l10n.batchRemoveSideBySide,
-                              style: const TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
-                                color: AppTheme.swissRed,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ],
@@ -1715,52 +1090,67 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildBatchTile(
-    PantryItemWithProduct batch,
-    int index,
-    DateTime now,
-    AppLocalizations l10n,
-  ) {
+  Widget _batchFooterButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: Icon(icon, size: 22, color: color),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label,
+          style: TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w800, fontSize: 16, color: color),
+        ),
+      ),
+    );
+  }
+
+  /// One purchase of a grouped product: date, quantity, place, price.
+  Widget _buildBatchTile(PantryItemWithProduct batch, int index, DateTime now, AppLocalizations l10n) {
     final expiry = batch.item.expirationDate;
     final urgency = ExpiryStatus.calculateUrgency(
       today: now,
       expirationDate: expiry,
       categoryKey: batch.product.categoryKey,
     );
-
-    String batchDateLabel;
-    if (expiry == null) {
-      batchDateLabel = l10n.statusNoDate;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: expiry);
-      final formatted = DateFormat('dd/MM/yyyy').format(expiry);
-      if (days < 0) {
-        batchDateLabel = '$formatted (${l10n.statusExpiredDaysAgo(-days)})';
-      } else if (days == 0) {
-        batchDateLabel = '$formatted (${l10n.statusExpiresToday})';
-      } else if (days == 1) {
-        batchDateLabel = '$formatted (${l10n.statusExpiresTomorrow})';
-      } else {
-        batchDateLabel = '$formatted (${l10n.statusExpiresInDays(days)})';
-      }
-    }
-
+    final dateLabel = expiry == null
+        ? l10n.statusNoDate
+        : '${DateFormat('dd/MM/yyyy').format(expiry)} • ${ExpiryText.status(l10n, now, expiry)}';
+    final colors = ExpiryColors.of(urgency);
+    final isBatchSelected = _selectedItemIds.contains(batch.item.id);
     final fullness = batch.item.fullnessPercent;
 
-    final isBatchSelected = _selectedItemIds.contains(batch.item.id);
+    final details = [
+      l10n.unitCount(batch.item.quantity),
+      _getLocationLabel(batch.item.location, l10n),
+      if (batch.item.priceCents != null)
+        NumberFormat.simpleCurrency(locale: 'pt_BR').format(batch.item.priceCents! / 100),
+      if (fullness < 100) '$fullness%',
+    ].join(' • ');
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isBatchSelected ? AppTheme.swissRed : AppTheme.borderHairline,
-          width: isBatchSelected ? 1.5 : 1.0,
+          width: isBatchSelected ? 2 : 1,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(14),
         onTap: () {
           if (_isSelectionMode) {
             _toggleItemSelection(batch.item.id);
@@ -1776,270 +1166,63 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
           }
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Row(
             children: [
-              if (_isSelectionMode)
-                _buildSelectionIndicator(isBatchSelected),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  'Lote $index',
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '${batch.item.quantity} ${batch.item.quantity > 1 ? l10n.unitPlural : l10n.unitSingle}',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(_getLocationIcon(batch.item.location), size: 14, color: AppTheme.textSecondary),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            _getLocationLabel(batch.item.location, l10n),
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (batch.item.priceCents != null) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            '• ${NumberFormat.simpleCurrency(locale: 'pt_BR').format(batch.item.priceCents! / 100)}',
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            batchDateLabel,
-                            style: TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: urgency == ExpiryUrgency.expired
-                                  ? AppTheme.swissRed
-                                  : (urgency == ExpiryUrgency.urgent || urgency == ExpiryUrgency.attention)
-                                      ? AppTheme.statusUrgent
-                                      : AppTheme.textSecondary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (fullness < 100) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            '• $fullness%',
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => _confirmRemoveBatch(context, batch, index, l10n),
-                borderRadius: BorderRadius.circular(4),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.delete_outline, size: 20, color: AppTheme.swissRed),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, size: 18, color: AppTheme.textMuted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildItemCard(PantryItemWithProduct item, DateTime now, AppLocalizations l10n) {
-    final expiry = item.item.expirationDate;
-
-    final urgency = ExpiryStatus.calculateUrgency(
-      today: now,
-      expirationDate: expiry,
-      categoryKey: item.product.categoryKey,
-    );
-
-    String statusLabel;
-    if (expiry == null) {
-      statusLabel = l10n.statusNoDate;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: expiry);
-      if (days < 0) {
-        statusLabel = l10n.statusExpiredDaysAgo(-days);
-      } else if (days == 0) {
-        statusLabel = l10n.statusExpiresToday;
-      } else if (days == 1) {
-        statusLabel = l10n.statusExpiresTomorrow;
-      } else {
-        statusLabel = l10n.statusExpiresInDays(days);
-      }
-    }
-
-    final itemId = item.item.id;
-    final isSelected = _selectedItemIds.contains(itemId);
-
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isSelected ? AppTheme.swissRed : AppTheme.borderHairline,
-          width: isSelected ? 1.5 : 1.0,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          if (_isSelectionMode) {
-            _toggleItemSelection(itemId);
-          } else {
-            context.push('/pantry/item/$itemId');
-          }
-        },
-        onLongPress: () {
-          if (!_isSelectionMode) {
-            _enterSelectionMode(itemId);
-          } else {
-            _toggleItemSelection(itemId);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_isSelectionMode)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: _buildSelectionIndicator(isSelected),
-                ),
-              ProductThumb(
-                imageUrl: item.product.imageUrl,
-                photoPath: item.product.photoPath,
-                categoryKey: item.product.categoryKey,
-                size: 78,
-                borderRadius: 12,
-              ),
-              const SizedBox(width: 14),
+              if (_isSelectionMode) _buildSelectionIndicator(isBatchSelected),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.product.name,
+                      l10n.batchLabel(index),
                       style: const TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
-                        letterSpacing: -0.2,
+                        color: AppTheme.textSecondary,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    const SizedBox(height: 2),
+                    Row(
                       children: [
-                        const Text(
-                          '1 lote',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.carbonBlack,
-                          ),
-                        ),
-                        const Text(
-                          '•',
-                          style: TextStyle(color: AppTheme.textMuted),
-                        ),
-                        Text(
-                          'Total: ${_formatQuantity(item, l10n)}',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StatusBadge(urgency: urgency, label: statusLabel),
-                        if (expiry != null)
-                          Text(
-                            DateFormat('dd/MM/yyyy').format(expiry),
-                            style: const TextStyle(
+                        Icon(colors.icon, size: 18, color: colors.foreground),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            dateLabel,
+                            style: TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: urgency == ExpiryUrgency.ok ? AppTheme.textPrimary : colors.foreground,
                             ),
                           ),
+                        ),
                       ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Column(
-                children: [
-                  _buildCountdownBlock(expiry: expiry, now: now, l10n: l10n),
-                  const SizedBox(height: 4),
-                  const Icon(Icons.chevron_right, size: 20, color: AppTheme.textMuted),
-                ],
-              ),
+              if (!_isSelectionMode) ...[
+                IconButton(
+                  tooltip: l10n.actionRemove,
+                  onPressed: () => _confirmRemoveBatch(context, batch, index, l10n),
+                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                  icon: const Icon(Icons.delete_outline, size: 26, color: AppTheme.swissRed),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 26, color: AppTheme.textMuted),
+              ],
             ],
           ),
         ),
@@ -2056,55 +1239,23 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
       categoryKey: group.product.categoryKey,
     );
 
-    String statusLabel;
-    if (nearestExpiry == null) {
-      statusLabel = l10n.statusNoDate;
-    } else {
-      final days = ExpiryStatus.daysRemaining(today: now, expirationDate: nearestExpiry);
-      if (days < 0) {
-        statusLabel = l10n.statusExpiredDaysAgo(-days);
-      } else if (days == 0) {
-        statusLabel = l10n.statusExpiresToday;
-      } else if (days == 1) {
-        statusLabel = l10n.statusExpiresTomorrow;
-      } else {
-        statusLabel = l10n.statusExpiresInDays(days);
-      }
-    }
+    final statusLabel = ExpiryText.status(l10n, now, nearestExpiry);
 
     final batchIds = group.batches.map((b) => b.item.id).toSet();
     final isGroupFullySelected = batchIds.isNotEmpty && batchIds.every(_selectedItemIds.contains);
     final isGroupPartiallySelected = !isGroupFullySelected && batchIds.any(_selectedItemIds.contains);
     final isSelected = isGroupFullySelected || isGroupPartiallySelected;
 
-    // Determine urgency color for accent
-    Color urgencyColor;
-    switch (urgency) {
-      case ExpiryUrgency.expired:
-        urgencyColor = AppTheme.statusExpired;
-        break;
-      case ExpiryUrgency.urgent:
-        urgencyColor = AppTheme.statusUrgent;
-        break;
-      case ExpiryUrgency.attention:
-        urgencyColor = AppTheme.statusAttention;
-        break;
-      case ExpiryUrgency.ok:
-        urgencyColor = AppTheme.statusOk;
-        break;
-      case ExpiryUrgency.noDate:
-      default:
-        urgencyColor = AppTheme.textMuted;
-    }
-
     return Card(
-      elevation: isSelected ? 4 : 1,
-      shadowColor: isSelected ? AppTheme.swissRed.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.08),
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(
           color: isSelected ? AppTheme.swissRed : AppTheme.borderHairline,
-          width: isSelected ? 2.0 : 1.0,
+          width: isSelected ? 2.0 : 1.5,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -2112,20 +1263,17 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           gradient: isSelected
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.swissRed.withValues(alpha: 0.04),
-                    AppTheme.swissRed.withValues(alpha: 0.01),
-                  ],
+                  colors: [AppTheme.swissRed.withValues(alpha: 0.04), AppTheme.swissRed.withValues(alpha: 0.01)],
                 )
               : null,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           onTap: () {
             if (_isSelectionMode) {
               _toggleGroupSelection(group);
@@ -2164,25 +1312,6 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                           size: double.infinity,
                           borderRadius: 0,
                         ),
-                        // Subtle category color overlay at bottom of photo
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Container(
-                            height: 48,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  Colors.black.withValues(alpha: 0.35),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                         // Batch count badge for grouped items
                         if (group.isGroup)
                           Positioned(
@@ -2196,10 +1325,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                                 border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 0.5),
                               ),
                               child: Text(
-                                '${group.batchCount} lotes',
+                                l10n.batchDatesCount(group.batchCount),
                                 style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  fontSize: 12,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                   letterSpacing: 0.2,
@@ -2222,13 +1351,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                           // Product name
                           Text(
                             group.product.name,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              fontSize: 17,
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: AppTheme.textPrimary,
                               height: 1.15,
-                              letterSpacing: -0.1,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -2237,10 +1365,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                           // Quantity
                           Text(
                             _formatGroupQuantity(group, l10n),
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
                               color: AppTheme.textSecondary,
                               height: 1.15,
                             ),
@@ -2261,24 +1389,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                 Positioned(
                   top: 10,
                   left: 10,
-                  child: _buildSelectionIndicator(
-                    isGroupFullySelected,
-                    isPartial: isGroupPartiallySelected,
-                  ),
-                ),
-              // Urgency accent bar at top (subtle)
-              if (urgency != ExpiryUrgency.noDate && urgency != ExpiryUrgency.ok)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Container(
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: urgencyColor,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                    ),
-                  ),
+                  child: _buildSelectionIndicator(isGroupFullySelected, isPartial: isGroupPartiallySelected),
                 ),
             ],
           ),
@@ -2287,112 +1398,128 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
     );
   }
 
-  void _showGroupBatchesSheet(
-    BuildContext context,
-    GroupedPantryItem group,
-    DateTime now,
-    AppLocalizations l10n,
-  ) {
+  void _showGroupBatchesSheet(BuildContext context, GroupedPantryItem group, DateTime now, AppLocalizations l10n) {
     final theme = Theme.of(context);
+    var closing = false;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      // Rebuilt from the live provider so a purchase removed from inside the
+      // sheet disappears from it; once a single purchase is left the product
+      // is no longer a group and the sheet closes itself.
+      builder: (ctx) => Consumer(
+        builder: (ctx, ref, _) {
+          final groups = ref.watch(groupedActivePantryItemsProvider).asData?.value;
+          final current = groups == null ? group : groups.where((g) => g.product.id == group.product.id).firstOrNull;
+          if (current == null || !current.isGroup) {
+            if (!closing) {
+              closing = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) Navigator.pop(ctx);
+              });
+            }
+            return const SizedBox.shrink();
+          }
+          return _buildGroupBatchesSheetBody(ctx, current, now, l10n, theme);
+        },
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    );
+  }
+
+  Widget _buildGroupBatchesSheetBody(
+    BuildContext ctx,
+    GroupedPantryItem group,
+    DateTime now,
+    AppLocalizations l10n,
+    ThemeData theme,
+  ) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+                ProductThumb(
+                  imageUrl: group.product.imageUrl,
+                  photoPath: group.product.photoPath,
+                  categoryKey: group.product.categoryKey,
+                  size: 56,
+                  borderRadius: 12,
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ProductThumb(
-                      imageUrl: group.product.imageUrl,
-                      photoPath: group.product.photoPath,
-                      categoryKey: group.product.categoryKey,
-                      size: 56,
-                      borderRadius: 12,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            group.product.name,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (group.product.brand != null && group.product.brand!.isNotEmpty)
-                            Text(
-                              group.product.brand!,
-                              style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
-                            ),
-                          Text(
-                            'Total: ${group.totalQuantity} un • ${group.batchCount} lotes',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
-                          ),
-                        ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.product.name,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Text(
-                  'Lotes com datas de validade diferentes:',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.grey.shade800),
-                ),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: group.batches.length,
-                    itemBuilder: (context, idx) {
-                      final batch = group.batches[idx];
-                      return _buildBatchTile(batch, idx + 1, now, l10n);
-                    },
+                      if (group.product.brand != null && group.product.brand!.isNotEmpty)
+                        Text(group.product.brand!, style: const TextStyle(fontSize: 16, color: AppTheme.textSecondary)),
+                      Text(
+                        '${_formatGroupQuantity(group, l10n)} • ${l10n.batchDatesCount(group.batchCount)}',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: theme.colorScheme.primary),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                BigButton(
-                  label: 'Adicionar novo lote deste produto',
-                  icon: Icons.add_to_photos_rounded,
-                  isPrimary: false,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ref.read(addProductControllerProvider.notifier).loadFromProduct(group.product);
-                    context.push('/add/expiry');
-                  },
+                IconButton(
+                  icon: const Icon(Icons.close, size: 28),
+                  tooltip: l10n.btnClose,
+                  style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                  onPressed: () => Navigator.pop(ctx),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 16),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            Text(
+              l10n.batchSectionTitle(group.batchCount),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: group.batches.length,
+                itemBuilder: (context, idx) {
+                  final batch = group.batches[idx];
+                  return _buildBatchTile(batch, idx + 1, now, l10n);
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            BigButton(
+              label: l10n.batchAddAnotherLong,
+              icon: Icons.add_to_photos_rounded,
+              isPrimary: false,
+              onPressed: () {
+                Navigator.pop(ctx);
+                ref.read(addProductControllerProvider.notifier).loadFromProduct(group.product);
+                context.push('/add/expiry');
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2411,15 +1538,13 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
             ),
             const SizedBox(height: 16),
             Text(
-              isFiltered ? 'Nenhum produto encontrado' : l10n.pantryEmptyTitle,
+              isFiltered ? l10n.homeNoResultsTitle : l10n.pantryEmptyTitle,
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              isFiltered
-                  ? 'Tente limpar a pesquisa ou selecionar outra categoria.'
-                  : l10n.pantryEmptySubtitle,
+              isFiltered ? l10n.homeNoResultsSubtitle : l10n.pantryEmptySubtitle,
               style: theme.textTheme.bodyLarge,
               textAlign: TextAlign.center,
             ),
@@ -2433,14 +1558,22 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
                   ref.read(pantryCategoryFilterProvider.notifier).setCategory('all');
                 },
                 icon: const Icon(Icons.refresh),
-                label: const Text('Limpar filtros', style: TextStyle(fontSize: 17)),
+                label: Text(l10n.homeClearFilters, style: const TextStyle(fontSize: 17)),
               )
-            else
+            else ...[
               BigButton(
                 label: l10n.addFirstProduct,
                 icon: Icons.add_circle_outline,
                 onPressed: () => context.go('/add'),
               ),
+              const SizedBox(height: 12),
+              BigButton(
+                label: l10n.receiptEntryTitle,
+                icon: Icons.receipt_long_rounded,
+                isPrimary: false,
+                onPressed: () => context.push('/add/receipt'),
+              ),
+            ],
           ],
         ),
       ),
@@ -2451,11 +1584,13 @@ class _PantryScreenState extends ConsumerState<PantryScreen> with SingleTickerPr
 class _BatchRemovalBottomSheet extends StatefulWidget {
   final GroupedPantryItem group;
   final AppLocalizations l10n;
+  final DateTime now;
   final void Function(List<int> selectedIds) onConfirmRemove;
 
   const _BatchRemovalBottomSheet({
     required this.group,
     required this.l10n,
+    required this.now,
     required this.onConfirmRemove,
   });
 
@@ -2464,39 +1599,33 @@ class _BatchRemovalBottomSheet extends StatefulWidget {
 }
 
 class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
-  late Set<int> _selectedIds;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedIds = {};
-  }
+  final Set<int> _selectedIds = {};
 
   void _toggleSelectAll() {
+    FeedbackService.selection();
     setState(() {
       if (_selectedIds.length == widget.group.batches.length) {
         _selectedIds.clear();
       } else {
-        _selectedIds = widget.group.batches.map((b) => b.item.id).toSet();
+        _selectedIds
+          ..clear()
+          ..addAll(widget.group.batches.map((b) => b.item.id));
       }
     });
   }
 
   void _toggleItem(int id) {
+    FeedbackService.selection();
     setState(() {
-      if (_selectedIds.contains(id)) {
-        _selectedIds.remove(id);
-      } else {
-        _selectedIds.add(id);
-      }
+      if (!_selectedIds.remove(id)) _selectedIds.add(id);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final allSelected = widget.group.batches.isNotEmpty &&
-        _selectedIds.length == widget.group.batches.length;
+    final l10n = widget.l10n;
+    final now = widget.now;
+    final allSelected = widget.group.batches.isNotEmpty && _selectedIds.length == widget.group.batches.length;
 
     return SafeArea(
       child: Padding(
@@ -2507,28 +1636,25 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
           children: [
             Center(
               child: Container(
-                width: 36,
-                height: 4,
+                width: 40,
+                height: 5,
                 margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.borderHairline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                decoration: BoxDecoration(color: AppTheme.borderHairline, borderRadius: BorderRadius.circular(3)),
               ),
             ),
             Row(
               children: [
-                const Icon(Icons.delete_outline, color: AppTheme.swissRed, size: 22),
+                const Icon(Icons.delete_outline, color: AppTheme.swissRed, size: 26),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.l10n.batchRemovalSheetTitle,
+                        l10n.batchRemovalSheetTitle,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
-                          fontSize: 17,
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.carbonBlack,
                         ),
@@ -2537,8 +1663,8 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                         widget.group.product.name,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w400,
                           color: AppTheme.textSecondary,
                         ),
                         maxLines: 1,
@@ -2549,12 +1675,13 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                 ),
                 TextButton(
                   onPressed: _toggleSelectAll,
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   child: Text(
-                    allSelected ? widget.l10n.bulkDeselectAll : widget.l10n.bulkSelectAll,
+                    allSelected ? l10n.bulkDeselectAll : l10n.bulkSelectAll,
                     style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                       color: AppTheme.carbonBlack,
                     ),
                   ),
@@ -2563,18 +1690,12 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              widget.l10n.batchRemovalSheetSubtitle,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                color: AppTheme.textMuted,
-              ),
+              l10n.batchRemovalSheetSubtitle,
+              style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 16, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 12),
             ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-              ),
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: widget.group.batches.length,
@@ -2583,85 +1704,69 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                   final batch = widget.group.batches[index];
                   final isSelected = _selectedIds.contains(batch.item.id);
                   final expiry = batch.item.expirationDate;
-                  String dateLabel = widget.l10n.statusNoDate;
-                  if (expiry != null) {
-                    final days = ExpiryStatus.daysRemaining(today: now, expirationDate: expiry);
-                    final formatted = DateFormat('dd/MM/yyyy').format(expiry);
-                    if (days < 0) {
-                      dateLabel = '$formatted (${widget.l10n.statusExpiredDaysAgo(-days)})';
-                    } else if (days == 0) {
-                      dateLabel = '$formatted (${widget.l10n.statusExpiresToday})';
-                    } else {
-                      dateLabel = '$formatted (${widget.l10n.statusExpiresInDays(days)})';
-                    }
-                  }
+                  final urgency = ExpiryStatus.calculateUrgency(
+                    today: now,
+                    expirationDate: expiry,
+                    categoryKey: batch.product.categoryKey,
+                  );
+                  final dateLabel = expiry == null
+                      ? l10n.statusNoDate
+                      : '${DateFormat('dd/MM/yyyy').format(expiry)} • ${ExpiryText.status(l10n, now, expiry)}';
 
-                  return InkWell(
-                    onTap: () => _toggleItem(batch.item.id),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFFFF1F2) : Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSelected ? AppTheme.swissRed : AppTheme.borderHairline,
-                          width: isSelected ? 1.5 : 1.0,
+                  return Semantics(
+                    checked: isSelected,
+                    child: InkWell(
+                      onTap: () => _toggleItem(batch.item.id),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isSelected ? AppTheme.brandRedSoft : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSelected ? AppTheme.swissRed : AppTheme.borderHairline,
+                            width: isSelected ? 2 : 1,
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-                            color: isSelected ? AppTheme.swissRed : AppTheme.textMuted,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Lote ${index + 1}',
-                                      style: const TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.carbonBlack,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${batch.item.quantity} ${batch.item.quantity > 1 ? widget.l10n.unitPlural : widget.l10n.unitSingle}',
-                                      style: const TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  dateLabel,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontSize: 12,
-                                    color: expiry != null &&
-                                            ExpiryStatus.daysRemaining(
-                                                    today: now, expirationDate: expiry) <
-                                                0
-                                        ? AppTheme.swissRed
-                                        : AppTheme.textSecondary,
-                                  ),
-                                ),
-                              ],
+                        child: Row(
+                          children: [
+                            Icon(
+                              isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                              color: isSelected ? AppTheme.swissRed : AppTheme.textMuted,
+                              size: 28,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${l10n.batchLabel(index + 1)} • ${l10n.unitCount(batch.item.quantity)}',
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.carbonBlack,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    dateLabel,
+                                    style: TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: urgency == ExpiryUrgency.expired
+                                          ? AppTheme.statusExpired
+                                          : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -2675,15 +1780,15 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      side: const BorderSide(color: AppTheme.borderHairline),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      minimumSize: const Size(0, 56),
+                      side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     child: Text(
-                      widget.l10n.btnCancel,
+                      l10n.btnCancel,
                       style: const TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 14,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.carbonBlack,
                       ),
@@ -2693,23 +1798,24 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _selectedIds.isEmpty
-                        ? null
-                        : () => widget.onConfirmRemove(_selectedIds.toList()),
+                    onPressed: _selectedIds.isEmpty ? null : () => widget.onConfirmRemove(_selectedIds.toList()),
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.swissRed,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      minimumSize: const Size(0, 56),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    child: Text(
-                      _selectedIds.isEmpty
-                          ? widget.l10n.batchRemoveAction
-                          : '${widget.l10n.batchRemoveAction} (${_selectedIds.length})',
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _selectedIds.isEmpty
+                            ? l10n.batchRemoveAction
+                            : '${l10n.batchRemoveAction} (${_selectedIds.length})',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -2722,4 +1828,3 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
     );
   }
 }
-

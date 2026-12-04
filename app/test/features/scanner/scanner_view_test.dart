@@ -1,18 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/features/scanner/presentation/scanner_view.dart';
 
 void main() {
-  Widget buildTestableScannerView({
-    required VoidCallback onManualFallback,
-    ScannerMode mode = ScannerMode.barcode,
-  }) {
+  Widget buildTestableScannerView({required VoidCallback onManualFallback}) {
     return MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: ScannerView(
-        mode: mode,
         onManualFallback: onManualFallback,
       ),
     );
@@ -137,7 +135,7 @@ void main() {
     await tester.pump();
     expect(key.currentState?.flowState, equals(CameraFlowState.idle));
 
-    key.currentState!.resumeScanner();
+    unawaited(key.currentState!.resumeScanner());
     await tester.pump();
     expect(key.currentState?.flowState, equals(CameraFlowState.initializing));
   });

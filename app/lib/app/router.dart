@@ -10,6 +10,8 @@ import 'package:dispensa_livre/features/add_product/presentation/step_product_in
 import 'package:dispensa_livre/features/add_product/presentation/step_expiry_screen.dart';
 import 'package:dispensa_livre/features/add_product/presentation/step_details_screen.dart';
 import 'package:dispensa_livre/features/add_product/presentation/step_done_screen.dart';
+import 'package:dispensa_livre/features/receipt_import/presentation/receipt_review_screen.dart';
+import 'package:dispensa_livre/features/receipt_import/presentation/receipt_scan_screen.dart';
 import 'package:dispensa_livre/features/scanner/presentation/barcode_scan_screen.dart';
 import 'package:dispensa_livre/features/settings/presentation/settings_screen.dart';
 
@@ -19,11 +21,7 @@ final RouteObserver<ModalRoute<void>> rootRouteObserver = RouteObserver<ModalRou
 /// InheritedWidget that broadcasts the active branch index to all descendant branch screens.
 class ActiveTabScope extends InheritedWidget {
   final int activeIndex;
-  const ActiveTabScope({
-    super.key,
-    required this.activeIndex,
-    required super.child,
-  });
+  const ActiveTabScope({super.key, required this.activeIndex, required super.child});
 
   static int of(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<ActiveTabScope>()?.activeIndex ?? -1;
@@ -58,10 +56,7 @@ final appRouter = GoRouter(
                         selectedIndex: navigationShell.currentIndex,
                         alertsCount: ref.watch(activeAlertsCountProvider),
                         onDestinationSelected: (index) {
-                          navigationShell.goBranch(
-                            index,
-                            initialLocation: index == navigationShell.currentIndex,
-                          );
+                          navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
                         },
                       ),
               );
@@ -102,21 +97,11 @@ final appRouter = GoRouter(
         ),
         // Tab 2: Add Product
         StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/add',
-              builder: (context, state) => const BarcodeScanScreen(),
-            ),
-          ],
+          routes: [GoRoute(path: '/add', builder: (context, state) => const BarcodeScanScreen())],
         ),
         // Tab 3: Alerts
         StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/alerts',
-              builder: (context, state) => const AlertsScreen(),
-            ),
-          ],
+          routes: [GoRoute(path: '/alerts', builder: (context, state) => const AlertsScreen())],
         ),
       ],
     ),
@@ -140,6 +125,17 @@ final appRouter = GoRouter(
       path: '/add/done',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const StepDoneScreen(),
+    ),
+    // Bulk add from a store receipt (NFC-e QR code)
+    GoRoute(
+      path: '/add/receipt',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const ReceiptScanScreen(),
+    ),
+    GoRoute(
+      path: '/add/receipt/review',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const ReceiptReviewScreen(),
     ),
     // Settings
     GoRoute(

@@ -1,74 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
+import 'package:dispensa_livre/core/widgets/expiry_display.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
 
+/// Expiry status as icon + text + color (never color alone).
 class StatusBadge extends StatelessWidget {
   final ExpiryUrgency urgency;
   final String label;
+  final bool large;
 
-  const StatusBadge({
-    super.key,
-    required this.urgency,
-    required this.label,
-  });
+  const StatusBadge({super.key, required this.urgency, required this.label, this.large = false});
 
   @override
   Widget build(BuildContext context) {
-    Color bg;
-    Color fg;
-
-    switch (urgency) {
-      case ExpiryUrgency.ok:
-        bg = AppTheme.statusOkBg;
-        fg = AppTheme.statusOk;
-        break;
-      case ExpiryUrgency.attention:
-        bg = AppTheme.statusAttentionBg;
-        fg = AppTheme.statusAttention;
-        break;
-      case ExpiryUrgency.urgent:
-        bg = AppTheme.statusUrgentBg;
-        fg = AppTheme.statusUrgent;
-        break;
-      case ExpiryUrgency.expired:
-        bg = AppTheme.statusExpiredBg;
-        fg = AppTheme.statusExpired;
-        break;
-      case ExpiryUrgency.noDate:
-        bg = Colors.grey.shade200;
-        fg = AppTheme.textSecondary;
-        break;
-    }
-
+    final colors = ExpiryColors.of(urgency);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: fg.withValues(alpha: 0.35), width: 1.0),
-      ),
+      padding: large ? const EdgeInsets.fromLTRB(10, 8, 14, 8) : const EdgeInsets.fromLTRB(7, 4, 10, 4),
+      decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(large ? 12 : 8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: fg,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
+          Icon(colors.icon, size: large ? 24 : 18, color: colors.foreground),
+          SizedBox(width: large ? 8 : 5),
           Flexible(
             child: Text(
               label,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: fg,
-                letterSpacing: 0.2,
+                fontSize: large ? 19 : 15,
+                fontWeight: FontWeight.w800,
+                color: colors.foreground,
               ),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),

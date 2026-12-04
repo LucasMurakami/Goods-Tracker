@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
@@ -40,7 +41,11 @@ class ProductThumb extends StatelessWidget {
           border: isFullWidth ? null : Border.all(color: catColor.withValues(alpha: 0.3), width: 1.5),
         ),
         child: Center(
-          child: Icon(catIcon, size: isFullWidth ? 56 : size * 0.55, color: catColor.withValues(alpha: isFullWidth ? 0.6 : 1.0)),
+          child: Icon(
+            catIcon,
+            size: isFullWidth ? 56 : size * 0.55,
+            color: catColor.withValues(alpha: isFullWidth ? 0.6 : 1.0),
+          ),
         ),
       );
     }
@@ -57,11 +62,7 @@ class ProductThumb extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    catColor.withValues(alpha: 0.06),
-                    Colors.transparent,
-                    catColor.withValues(alpha: 0.04),
-                  ],
+                  colors: [catColor.withValues(alpha: 0.06), Colors.transparent, catColor.withValues(alpha: 0.04)],
                 ),
               ),
             ),
@@ -107,11 +108,7 @@ class ProductThumb extends StatelessWidget {
               height: isFullWidth ? double.infinity : size,
               color: Colors.grey.shade100,
               child: const Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
               ),
             ),
             errorWidget: (context, url, error) => fallback(),

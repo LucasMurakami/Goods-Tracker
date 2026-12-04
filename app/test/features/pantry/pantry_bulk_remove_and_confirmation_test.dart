@@ -68,33 +68,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Find "Descartar" button on the screen
-      final discardButton = find.text('Descartar');
+      // Find the "Joguei fora" action in the bottom bar
+      final discardButton = find.text('Joguei fora');
       expect(discardButton, findsOneWidget);
 
-      // Tap "Descartar"
+      // Tap "Joguei fora"
       await tester.tap(discardButton);
       await tester.pumpAndSettle();
 
       // Confirmation dialog must appear
-      expect(find.text('Descartar produto?'), findsOneWidget);
+      expect(find.text('Jogou fora este produto?'), findsOneWidget);
       expect(find.text('Cancelar'), findsOneWidget);
-      expect(find.text('Sim, descartar'), findsOneWidget);
+      expect(find.text('Sim, joguei fora'), findsOneWidget);
 
       // Cancel discard
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 
       // Dialog is dismissed and item remains active
-      expect(find.text('Descartar produto?'), findsNothing);
+      expect(find.text('Jogou fora este produto?'), findsNothing);
       var items = await (db.select(db.pantryItems)..where((t) => t.status.equals('active'))).get();
       expect(items.length, 1);
       expect(items.first.status, 'active');
 
-      // Tap "Descartar" again and confirm
+      // Tap "Joguei fora" again and confirm
       await tester.tap(discardButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sim, descartar'));
+      await tester.tap(find.text('Sim, joguei fora'));
       await tester.pump(const Duration(milliseconds: 500));
 
       // Item is marked discarded
@@ -148,8 +148,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Find "Remover da dispensa"
-      final removeButton = find.text('Remover da dispensa');
+      // Find the "Cadastrei errado: apagar" button (scroll it into view)
+      final removeButton = find.text('Cadastrei errado: apagar');
+      await tester.scrollUntilVisible(removeButton, 200, scrollable: find.byType(Scrollable).first);
       expect(removeButton, findsOneWidget);
 
       await tester.tap(removeButton);
@@ -209,10 +210,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: const MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const PantryScreen(),
+            home: PantryScreen(),
           ),
         ),
       );
@@ -227,7 +228,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Now in selection mode with 1 selected
-      expect(find.text('1 selecionados'), findsWidgets);
+      expect(find.text('1 selecionado'), findsWidgets);
       expect(find.text('Selecionar todos'), findsOneWidget);
 
       // Tap "Selecionar todos"
@@ -251,10 +252,10 @@ void main() {
 
       // Bulk confirmation dialog appears
       expect(find.text('Remover 2 produtos?'), findsOneWidget);
-      expect(find.text('Sim, remover tudo'), findsOneWidget);
+      expect(find.text('Sim, remover todos'), findsOneWidget);
 
       // Confirm bulk removal
-      await tester.tap(find.text('Sim, remover tudo'));
+      await tester.tap(find.text('Sim, remover todos'));
       await tester.pumpAndSettle();
 
       // Selection mode exited, remaining active item is Maçã Fuji
@@ -264,10 +265,10 @@ void main() {
 
       // Undo snackbar is visible
       expect(find.text('2 produtos removidos da dispensa'), findsOneWidget);
-      expect(find.text('Desfazer'), findsOneWidget);
+      expect(find.text('DESFAZER'), findsOneWidget);
 
       // Tap "Desfazer"
-      await tester.tap(find.text('Desfazer'));
+      await tester.tap(find.text('DESFAZER'));
       await tester.pump(const Duration(milliseconds: 500));
 
       // All 3 items are restored!
@@ -308,10 +309,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: const MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const PantryScreen(),
+            home: PantryScreen(),
           ),
         ),
       );
@@ -320,7 +321,7 @@ void main() {
 
       // Grouped card is displayed
       expect(find.text('Leite Condensado'), findsOneWidget);
-      expect(find.text('2 lotes'), findsOneWidget);
+      expect(find.textContaining('2 validades'), findsOneWidget);
 
       // Expand grouped card
       await tester.tap(find.text('Leite Condensado'));
@@ -328,36 +329,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Both batch tiles are visible
-      expect(find.text('Lote 1'), findsOneWidget);
-      expect(find.text('Lote 2'), findsOneWidget);
+      expect(find.text('Compra 1'), findsOneWidget);
+      expect(find.text('Compra 2'), findsOneWidget);
 
       // Both buttons are SIDE BY SIDE:
-      expect(find.text('Adicionar lote'), findsOneWidget);
-      expect(find.text('Remover lote'), findsOneWidget);
+      expect(find.text('Adicionar compra'), findsOneWidget);
+      expect(find.text('Remover compra'), findsOneWidget);
 
-      // Tap "Remover lote"
-      await tester.tap(find.text('Remover lote'));
+      // Tap "Remover compra"
+      await tester.tap(find.text('Remover compra'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       // Batch removal bottom sheet appears!
-      expect(find.text('Remover lote(s) do produto'), findsOneWidget);
-      expect(find.text('Selecione o(s) lote(s) que deseja remover da dispensa:'), findsOneWidget);
+      expect(find.text('Remover compras'), findsOneWidget);
+      expect(find.text('Marque as compras que saem da dispensa:'), findsOneWidget);
 
-      // Select Lote 1 in the sheet
-      await tester.tap(find.text('Lote 1').last);
+      // Select Compra 1 in the sheet
+      await tester.tap(find.textContaining('Compra 1').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Remover lote (1)'), findsOneWidget);
+      expect(find.text('Remover (1)'), findsOneWidget);
 
       // Tap confirm button
-      await tester.tap(find.text('Remover lote (1)'));
+      await tester.tap(find.text('Remover (1)'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
       // Confirmation dialog appears
-      expect(find.text('Remover 1 lote?'), findsOneWidget);
+      expect(find.text('Remover 1 compra?'), findsOneWidget);
       await tester.tap(find.text('Remover da dispensa').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
@@ -40,9 +41,7 @@ class CategorySelectionSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       clipBehavior: Clip.antiAliasWithSaveLayer,
       builder: (ctx) => CategorySelectionSheet(
         selectedCategoryKey: selectedCategoryKey,
@@ -65,13 +64,9 @@ class CategorySelectionSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final effectiveTitle = title ?? (includeAllOption ? l10n.filterByCategory : l10n.categoryLabel);
-    final isSelectedActive = includeAllOption
-        ? (selectedCategoryKey != 'all')
-        : selectedCategoryKey.isNotEmpty;
+    final isSelectedActive = includeAllOption ? (selectedCategoryKey != 'all') : selectedCategoryKey.isNotEmpty;
 
-    final List<Map<String, String>> items = includeAllOption
-        ? AppCategories.filterItems
-        : AppCategories.selectionItems;
+    final List<Map<String, String>> items = includeAllOption ? AppCategories.filterItems : AppCategories.selectionItems;
 
     return SafeArea(
       child: Material(
@@ -79,16 +74,14 @@ class CategorySelectionSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.75,
-          ),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Drag Handle & Header
+              // Handle, title and close
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -97,95 +90,86 @@ class CategorySelectionSheet extends StatelessWidget {
                         width: 44,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
+                          color: AppTheme.borderHairline,
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.tune_rounded, color: theme.colorScheme.primary, size: 28),
-                        const SizedBox(width: 10),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                effectiveTitle,
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.carbonBlack,
-                                ),
-                              ),
-                              if (subtitle != null) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  subtitle!,
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.fontFamily,
-                                    fontSize: 14,
-                                    color: Colors.grey.shade700,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    effectiveTitle,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.2,
+                                      color: AppTheme.textPrimary,
+                                    ),
                                   ),
                                 ),
+                                if (subtitle != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(subtitle!, style: FormSection.helperStyle.copyWith(fontSize: 16)),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, size: 24),
+                          icon: const Icon(Icons.close, size: 28),
+                          tooltip: l10n.btnCancel,
+                          style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
                     ),
-                    if (isSelectedActive) ...[
-                      const SizedBox(height: 10),
-                      // Categoria Selecionada Fixa no Topo
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: theme.colorScheme.primary, width: 1.5),
-                        ),
+                    // Filters only: what is active, and a way to clear it.
+                    if (isSelectedActive && onClear != null) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
                         child: Row(
                           children: [
-                            Icon(
-                              ProductThumb.getCategoryIcon(selectedCategoryKey),
-                              color: theme.colorScheme.primary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                includeAllOption
-                                    ? 'Ativa: ${_labelFor(selectedCategoryKey)}'
-                                    : 'Selecionada: ${_labelFor(selectedCategoryKey)}',
-                                style: TextStyle(
+                                'Ativa: ${_labelFor(selectedCategoryKey)}',
+                                style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textPrimary,
                                 ),
                               ),
                             ),
-                            if (onClear != null)
-                              TextButton(
-                                onPressed: () {
-                                  onClear!();
-                                  Navigator.pop(context);
-                                },
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  minimumSize: const Size(0, 32),
-                                ),
-                                child: const Text(
-                                  'Limpar',
-                                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                            TextButton(
+                              onPressed: () {
+                                onClear!();
+                                Navigator.pop(context);
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppTheme.brandRed,
+                                minimumSize: const Size(48, 48),
+                              ),
+                              child: const Text(
+                                'Limpar',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -193,13 +177,12 @@ class CategorySelectionSheet extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(height: 1),
 
               // Lista de Categorias com Scroll
               Flexible(
                 child: ClipRect(
                   child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
                     shrinkWrap: true,
                     itemCount: items.length,
                     itemBuilder: (ctx, index) {
@@ -207,52 +190,74 @@ class CategorySelectionSheet extends StatelessWidget {
                       final key = item['key']!;
                       final label = item['label']!;
                       final isSelected = selectedCategoryKey == key;
-                      final icon = key == 'all'
-                          ? Icons.inventory_2_rounded
-                          : ProductThumb.getCategoryIcon(key);
-                      final iconColor = key == 'all'
-                          ? theme.colorScheme.primary
-                          : ProductThumb.getCategoryColor(key);
+                      final icon = key == 'all' ? Icons.inventory_2_rounded : ProductThumb.getCategoryIcon(key);
+                      final iconColor = key == 'all' ? theme.colorScheme.primary : ProductThumb.getCategoryColor(key);
 
+                      // The chosen row: soft red fill, red outline, bold
+                      // label and a check — never colour alone.
+                      final shape = RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: isSelected ? AppTheme.brandRed : Colors.transparent, width: 2),
+                      );
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Material(
-                          color: isSelected
-                              ? theme.colorScheme.primary.withValues(alpha: 0.1)
-                              : Colors.grey.shade50,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: isSelected ? theme.colorScheme.primary : Colors.grey.shade200,
-                              width: isSelected ? 2 : 1,
-                            ),
-                          ),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: iconColor.withValues(alpha: 0.15),
-                              radius: 20,
-                              child: Icon(icon, color: iconColor, size: 22),
-                            ),
-                            title: Text(
-                              label,
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 17,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected ? theme.colorScheme.primary : Colors.black87,
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Semantics(
+                          selected: isSelected,
+                          button: true,
+                          child: Material(
+                            color: isSelected ? AppTheme.brandRedSoft : Colors.transparent,
+                            shape: shape,
+                            child: InkWell(
+                              customBorder: shape,
+                              onTap: () async {
+                                await FeedbackService.selection();
+                                onSelected(key);
+                                if (context.mounted) Navigator.pop(context);
+                              },
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 64),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: iconColor.withValues(alpha: 0.14),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(icon, color: iconColor, size: 24),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontFamily: AppTheme.fontFamily,
+                                                fontSize: 18,
+                                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
+                                                color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary,
+                                              ),
+                                            ),
+                                            if (key == 'all')
+                                              Text(
+                                                AppLocalizations.of(context).categoryShowAllSubtitle,
+                                                style: FormSection.helperStyle,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        const Icon(Icons.check_circle_rounded, color: AppTheme.brandRed, size: 26),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            subtitle: key == 'all'
-                                ? const Text('Mostrar todos os produtos')
-                                : null,
-                            trailing: isSelected
-                                ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 24)
-                                : null,
-                            onTap: () async {
-                              await FeedbackService.selection();
-                              onSelected(key);
-                              if (context.mounted) Navigator.pop(context);
-                            },
                           ),
                         ),
                       );
@@ -276,112 +281,58 @@ class CategorySelectorCard extends StatelessWidget {
   final String? label;
   final String? helperText;
 
-  const CategorySelectorCard({
-    super.key,
-    required this.categoryKey,
-    required this.onTap,
-    this.label,
-    this.helperText,
-  });
+  const CategorySelectorCard({super.key, required this.categoryKey, required this.onTap, this.label, this.helperText});
 
   @override
   Widget build(BuildContext context) {
     final category = AppCategories.get(categoryKey);
-    final iconColor = category.color;
-    final icon = category.icon;
-    final catLabel = category.label;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (label != null) ...[
-          Text(
-            label!.toUpperCase(),
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-              color: AppTheme.textMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppTheme.borderHairline, width: 1.0),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: iconColor.withValues(alpha: 0.15),
-                    radius: 22,
-                    child: Icon(icon, color: iconColor, size: 24),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          catLabel,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.carbonBlack,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          helperText ?? 'Toque para alterar a categoria',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13,
-                            color: AppTheme.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.borderHairline, width: 1.0),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.tune_rounded, size: 16, color: AppTheme.carbonBlack),
-                        SizedBox(width: 4),
-                        Text(
-                          'Alterar',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.carbonBlack,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    final tile = Material(
+      color: AppTheme.surfaceCardTinted,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: Icon(category.icon, color: category.color, size: 26),
               ),
-            ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  category.label,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  AppLocalizations.of(context).detailChange,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.brandRed,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
+    if (label == null) return tile;
+    return FormSection(title: label!, helper: helperText, child: tile);
   }
 }

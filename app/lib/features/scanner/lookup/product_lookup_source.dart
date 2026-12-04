@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -52,18 +53,17 @@ class UserCatalogSource implements ProductLookupSource {
     final cleanBarcode = barcode.trim();
     if (cleanBarcode.isEmpty) return null;
 
-    final product = await (db.select(db.products)
-          ..where((tbl) => tbl.barcode.equals(cleanBarcode)))
-        .getSingleOrNull();
+    final product = await (db.select(db.products)..where((tbl) => tbl.barcode.equals(cleanBarcode))).getSingleOrNull();
 
     if (product == null) return null;
 
     // Check latest price record for AC7.2
-    final lastPriceRecord = await (db.select(db.priceRecords)
-          ..where((tbl) => tbl.productId.equals(product.id))
-          ..orderBy([(tbl) => OrderingTerm.desc(tbl.recordedAt)])
-          ..limit(1))
-        .getSingleOrNull();
+    final lastPriceRecord =
+        await (db.select(db.priceRecords)
+              ..where((tbl) => tbl.productId.equals(product.id))
+              ..orderBy([(tbl) => OrderingTerm.desc(tbl.recordedAt)])
+              ..limit(1))
+            .getSingleOrNull();
 
     return ProductLookupResult(
       barcode: cleanBarcode,
@@ -153,10 +153,8 @@ class OpenFoodFactsSource implements ProductLookupSource {
   final http.Client client;
   final Duration timeout;
 
-  OpenFoodFactsSource({
-    http.Client? client,
-    this.timeout = const Duration(seconds: 5),
-  }) : client = client ?? http.Client();
+  OpenFoodFactsSource({http.Client? client, this.timeout = const Duration(seconds: 5)})
+    : client = client ?? http.Client();
 
   static const String userAgent = 'DispensaLivre/0.1 (Android; contact@dispensalivre.app)';
 
@@ -170,13 +168,9 @@ class OpenFoodFactsSource implements ProductLookupSource {
     );
 
     try {
-      final response = await client.get(
-        uri,
-        headers: {
-          'User-Agent': userAgent,
-          'Accept': 'application/json',
-        },
-      ).timeout(timeout);
+      final response = await client
+          .get(uri, headers: {'User-Agent': userAgent, 'Accept': 'application/json'})
+          .timeout(timeout);
 
       if (response.statusCode != 200) {
         return null;
@@ -224,34 +218,74 @@ class OpenFoodFactsSource implements ProductLookupSource {
   static String _mapCategoriesToKey(List<String> tags) {
     for (final tag in tags) {
       final lower = tag.toLowerCase();
-      if (lower.contains('dairies') || lower.contains('milk') || lower.contains('cheese') || lower.contains('yogurt') || lower.contains('leite') || lower.contains('queijo')) {
+      if (lower.contains('dairies') ||
+          lower.contains('milk') ||
+          lower.contains('cheese') ||
+          lower.contains('yogurt') ||
+          lower.contains('leite') ||
+          lower.contains('queijo')) {
         return 'dairy';
       }
-      if (lower.contains('meat') || lower.contains('carne') || lower.contains('fish') || lower.contains('peixe') || lower.contains('poultry')) {
+      if (lower.contains('meat') ||
+          lower.contains('carne') ||
+          lower.contains('fish') ||
+          lower.contains('peixe') ||
+          lower.contains('poultry')) {
         return 'meat';
       }
-      if (lower.contains('bread') || lower.contains('pao') || lower.contains('pão') || lower.contains('bakery') || lower.contains('cake') || lower.contains('bolo')) {
+      if (lower.contains('bread') ||
+          lower.contains('pao') ||
+          lower.contains('pão') ||
+          lower.contains('bakery') ||
+          lower.contains('cake') ||
+          lower.contains('bolo')) {
         return 'bakery';
       }
-      if (lower.contains('fruit') || lower.contains('fruta') || lower.contains('vegetable') || lower.contains('legume') || lower.contains('verdura')) {
+      if (lower.contains('fruit') ||
+          lower.contains('fruta') ||
+          lower.contains('vegetable') ||
+          lower.contains('legume') ||
+          lower.contains('verdura')) {
         return 'produce';
       }
       if (lower.contains('frozen') || lower.contains('congelad')) {
         return 'frozen';
       }
-      if (lower.contains('beverage') || lower.contains('drink') || lower.contains('bebida') || lower.contains('juice') || lower.contains('suco') || lower.contains('refrigerante')) {
+      if (lower.contains('beverage') ||
+          lower.contains('drink') ||
+          lower.contains('bebida') ||
+          lower.contains('juice') ||
+          lower.contains('suco') ||
+          lower.contains('refrigerante')) {
         return 'beverages';
       }
-      if (lower.contains('cereal') || lower.contains('grain') || lower.contains('grao') || lower.contains('grão') || lower.contains('rice') || lower.contains('arroz') || lower.contains('pasta') || lower.contains('massa')) {
+      if (lower.contains('cereal') ||
+          lower.contains('grain') ||
+          lower.contains('grao') ||
+          lower.contains('grão') ||
+          lower.contains('rice') ||
+          lower.contains('arroz') ||
+          lower.contains('pasta') ||
+          lower.contains('massa')) {
         return 'grains';
       }
       if (lower.contains('canned') || lower.contains('enlatad') || lower.contains('conserva')) {
         return 'canned';
       }
-      if (lower.contains('sauce') || lower.contains('molho') || lower.contains('spice') || lower.contains('tempero') || lower.contains('condiment')) {
+      if (lower.contains('sauce') ||
+          lower.contains('molho') ||
+          lower.contains('spice') ||
+          lower.contains('tempero') ||
+          lower.contains('condiment')) {
         return 'condiments';
       }
-      if (lower.contains('snack') || lower.contains('biscuit') || lower.contains('biscoito') || lower.contains('bolacha') || lower.contains('chocolate') || lower.contains('sweet') || lower.contains('doce')) {
+      if (lower.contains('snack') ||
+          lower.contains('biscuit') ||
+          lower.contains('biscoito') ||
+          lower.contains('bolacha') ||
+          lower.contains('chocolate') ||
+          lower.contains('sweet') ||
+          lower.contains('doce')) {
         return 'snacks';
       }
     }
@@ -265,10 +299,7 @@ class ProductLookupService {
 
   ProductLookupService({required this.sources});
 
-  factory ProductLookupService.standard({
-    required AppDatabase db,
-    http.Client? client,
-  }) {
+  factory ProductLookupService.standard({required AppDatabase db, http.Client? client}) {
     return ProductLookupService(
       sources: [
         UserCatalogSource(db),
@@ -297,4 +328,3 @@ final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
   final db = ref.watch(databaseProvider);
   return ProductLookupService.standard(db: db);
 });
-

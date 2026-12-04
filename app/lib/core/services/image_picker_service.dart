@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 
 class ImagePickerService {
   final ImagePicker _picker;
@@ -14,6 +15,7 @@ class ImagePickerService {
     required BuildContext context,
     bool allowRemove = false,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.white,
@@ -38,9 +40,9 @@ class ImagePickerService {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Foto do produto (opcional)',
-                style: TextStyle(
+              Text(
+                l10n.productPhotoOptional,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
@@ -49,18 +51,18 @@ class ImagePickerService {
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.camera_alt_outlined),
-                title: const Text('Tirar foto com a câmera'),
+                title: Text(l10n.photoTakeWithCamera),
                 onTap: () => Navigator.pop(ctx, 'camera'),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Escolher da galeria'),
+                title: Text(l10n.photoChooseFromGallery),
                 onTap: () => Navigator.pop(ctx, 'gallery'),
               ),
               if (allowRemove)
                 ListTile(
                   leading: const Icon(Icons.delete_outline, color: Colors.red),
-                  title: const Text('Remover foto', style: TextStyle(color: Colors.red)),
+                  title: Text(l10n.photoRemove, style: const TextStyle(color: Colors.red)),
                   onTap: () => Navigator.pop(ctx, 'remove'),
                 ),
             ],

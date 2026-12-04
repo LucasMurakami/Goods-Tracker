@@ -4,11 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:dispensa_livre/core/db/database.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
+import 'package:dispensa_livre/core/widgets/market_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
 import 'package:dispensa_livre/features/add_product/presentation/step_details_screen.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
+
+/// The size tile with [label] is the chosen one (red, outlined, bold).
+bool _isChosen(WidgetTester tester, String label) =>
+    tester.widget<SelectTile>(find.widgetWithText(SelectTile, label)).selected;
 
 void main() {
   late AppDatabase db;
@@ -27,10 +32,7 @@ void main() {
     return GoRouter(
       initialLocation: '/details',
       routes: [
-        GoRoute(
-          path: '/details',
-          builder: (context, state) => const StepDetailsScreen(),
-        ),
+        GoRoute(path: '/details', builder: (context, state) => const StepDetailsScreen()),
         GoRoute(
           path: '/add/done',
           builder: (context, state) => const Scaffold(body: Text('Done Screen')),
@@ -39,10 +41,7 @@ void main() {
     );
   }
 
-  Widget buildTestableScreen({
-    required ProviderContainer container,
-    required GoRouter router,
-  }) {
+  Widget buildTestableScreen({required ProviderContainer container, required GoRouter router}) {
     return UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
@@ -59,11 +58,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(
-      overrides: [
-        pantryRepositoryProvider.overrideWithValue(repo),
-      ],
-    );
+    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
     addTearDown(container.dispose);
     container.read(addProductControllerProvider.notifier).setName('Item Teste');
 
@@ -79,7 +74,7 @@ void main() {
     expect(find.text('ML'), findsOneWidget);
     expect(find.text('Litro'), findsOneWidget);
     expect(find.text('Gramas'), findsOneWidget);
-    expect(find.text('Kilogramas'), findsOneWidget);
+    expect(find.text('Quilogramas'), findsOneWidget);
     expect(find.text('Outros (inserir valor)'), findsOneWidget);
 
     // Initial message under Default unit:
@@ -100,7 +95,7 @@ void main() {
     // Tap preset '500 ml'
     await tester.tap(find.text('500 ml'), warnIfMissed: false);
     await tester.pump();
-    expect(find.text('Selecionado: 500 ml'), findsOneWidget);
+    expect(_isChosen(tester, '500 ml'), isTrue);
 
     // Tap 'Litro'
     await tester.tap(find.text('Litro'), warnIfMissed: false);
@@ -112,7 +107,7 @@ void main() {
     // Tap preset '1 L'
     await tester.tap(find.text('1 L'), warnIfMissed: false);
     await tester.pump();
-    expect(find.text('Selecionado: 1 L'), findsOneWidget);
+    expect(_isChosen(tester, '1 L'), isTrue);
 
     // Tap 'Gramas'
     await tester.tap(find.text('Gramas'), warnIfMissed: false);
@@ -121,10 +116,10 @@ void main() {
     expect(find.text('200 g'), findsOneWidget);
     expect(find.text('500 g'), findsOneWidget);
 
-    // Tap 'Kilogramas'
-    await tester.tap(find.text('Kilogramas'), warnIfMissed: false);
+    // Tap 'Quilogramas'
+    await tester.tap(find.text('Quilogramas'), warnIfMissed: false);
     await tester.pump();
-    expect(find.text('Tamanhos comuns (Kilogramas):'), findsOneWidget);
+    expect(find.text('Tamanhos comuns (Quilogramas):'), findsOneWidget);
     expect(find.text('1 kg'), findsOneWidget);
     expect(find.text('5 kg'), findsOneWidget);
 
@@ -155,11 +150,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(
-      overrides: [
-        pantryRepositoryProvider.overrideWithValue(repo),
-      ],
-    );
+    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
     addTearDown(container.dispose);
 
     // Setup draft with pre-existing '250 ml'
@@ -174,7 +165,7 @@ void main() {
 
     // Should have inferred ML and preselected '250 ml'
     expect(find.text('Tamanhos comuns (ML):'), findsOneWidget);
-    expect(find.text('Selecionado: 250 ml'), findsOneWidget);
+    expect(_isChosen(tester, '250 ml'), isTrue);
   });
 
   testWidgets('StepDetailsScreen displays all 4 location choices including Lavabo and saves to lavabo', (tester) async {
@@ -183,11 +174,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(
-      overrides: [
-        pantryRepositoryProvider.overrideWithValue(repo),
-      ],
-    );
+    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
     addTearDown(container.dispose);
 
     container.read(addProductControllerProvider.notifier).setName('Shampoo Anticaspa');
@@ -219,4 +206,3 @@ void main() {
     expect(items.first.location, 'lavabo');
   });
 }
-

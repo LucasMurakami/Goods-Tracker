@@ -12,9 +12,10 @@ import 'package:dispensa_livre/features/add_product/presentation/step_product_in
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_screen.dart';
+import 'package:dispensa_livre/features/pantry/presentation/widgets/pantry_home_widgets.dart';
 
 void main() {
-  group('Pantry Filter Toggle & Ephemeral Expiry Notification', () {
+  group('Pantry Home Filters, Sections & Photos', () {
     late AppDatabase db;
     late PantryRepository repo;
 
@@ -27,18 +28,11 @@ void main() {
       await db.close();
     });
 
-    testWidgets('Toggling filter button hides and shows pantry filters', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
+    Future<ProviderContainer> pumpPantry(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
-      await repo.addProductAndItem(
-        name: 'Arroz Integral',
-        barcode: '1234567890123',
-        quantity: 1,
-        location: 'pantry',
-      );
 
       final container = ProviderContainer(
         overrides: [
@@ -57,29 +51,71 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+      return container;
+    }
 
+    testWidgets('Location tiles are always visible and filter the list', (tester) async {
+      await repo.addProductAndItem(name: 'Arroz Integral', quantity: 1, location: 'pantry');
+      await repo.addProductAndItem(name: 'Queijo Minas', quantity: 1, location: 'fridge');
+
+      await pumpPantry(tester);
+
+      // Search and every storage location are visible without any toggle
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.descendant(of: find.byType(LocationTile), matching: find.text('Geladeira')), findsOneWidget);
+      expect(find.text('Freezer'), findsOneWidget);
+      expect(find.text('Arroz Integral'), findsOneWidget);
+      expect(find.text('Queijo Minas'), findsOneWidget);
+
+      await tester.tap(find.descendant(of: find.byType(LocationTile), matching: find.text('Geladeira')));
       await tester.pumpAndSettle();
 
-      // Initially filters are visible (search field, location selector, category button)
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.byKey(const ValueKey('toggle_filters_button')), findsOneWidget);
+      expect(find.text('Queijo Minas'), findsOneWidget);
+      expect(find.text('Arroz Integral'), findsNothing);
+    });
 
-      // Tap toggle button to hide filters
-      await tester.tap(find.byKey(const ValueKey('toggle_filters_button')));
+    testWidgets('Expired and urgent items are grouped under "Use primeiro"', (tester) async {
+      final now = DateTime.now();
+      await repo.addProductAndItem(
+        name: 'Iogurte Vencido',
+        categoryKey: 'dairy',
+        quantity: 1,
+        expirationDate: now.subtract(const Duration(days: 2)),
+        location: 'fridge',
+      );
+      await repo.addProductAndItem(
+        name: 'Arroz Integral',
+        categoryKey: 'grains',
+        quantity: 1,
+        expirationDate: now.add(const Duration(days: 200)),
+        location: 'pantry',
+      );
+
+      await pumpPantry(tester);
+
+      expect(find.text('Use primeiro (1)'), findsOneWidget);
+      expect(find.text('Restante da despensa (1)'), findsOneWidget);
+      // Persistent status strip (no longer auto-dismissed)
+      expect(find.text('1 vencido'), findsOneWidget);
+
+      final useFirstY = tester.getTopLeft(find.text('Iogurte Vencido')).dy;
+      final restY = tester.getTopLeft(find.text('Arroz Integral')).dy;
+      expect(useFirstY, lessThan(restY));
+    });
+
+    testWidgets('"Selecionar" chip enters selection mode without long-press', (tester) async {
+      await repo.addProductAndItem(name: 'Arroz Integral', quantity: 1, location: 'pantry');
+
+      await pumpPantry(tester);
+
+      await tester.tap(find.text('Selecionar'));
       await tester.pumpAndSettle();
 
-      // Search bar remains visible, but extra filters (locations & categories) are hidden
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Geladeira'), findsNothing);
-      expect(find.text('Mostrar filtros'), findsOneWidget);
-
-      // Tap 'Mostrar filtros' chip to restore them
-      await tester.tap(find.text('Mostrar filtros'));
+      expect(find.text('Nenhum selecionado'), findsWidgets);
+      await tester.tap(find.text('Arroz Integral'));
       await tester.pumpAndSettle();
-
-      // Extra filters should be visible again
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Geladeira'), findsOneWidget);
+      expect(find.text('1 selecionado'), findsWidgets);
     });
 
     testWidgets('Product cards render enlarged 78px image and only title, total, and expiry', (tester) async {
@@ -121,8 +157,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Café Especial'), findsOneWidget);
-      expect(find.text('1 lote'), findsOneWidget);
-      expect(find.text('Total: 2 unidades • 250 g'), findsOneWidget);
+      expect(find.text('1 lote'), findsNothing); // no "lote" jargon for a single purchase
+      expect(find.text('2 unidades • 250 g'), findsOneWidget);
 
       // Verify ProductThumb size is 78
       final thumbFinder = find.byType(ProductThumb);
@@ -134,6 +170,8 @@ void main() {
     testWidgets('FloatingDockNavBar renders badge count when alertsCount > 0', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             bottomNavigationBar: FloatingDockNavBar(
               selectedIndex: 0,
@@ -173,60 +211,6 @@ void main() {
       expect(find.text('Feijão Preto'), findsOneWidget);
       expect(find.text('Trocar foto do produto'), findsOneWidget);
       expect(container.read(addProductControllerProvider).photoPath, '/path/to/feijao.jpg');
-    });
-
-    testWidgets('On-screen hide_filters_button hides filters and show_filters_button restores them', (tester) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await repo.addProductAndItem(
-        name: 'Arroz Integral',
-        quantity: 1,
-        location: 'pantry',
-      );
-
-      final container = ProviderContainer(
-        overrides: [
-          pantryRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: PantryScreen(),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      // Find on-screen "Ocultar filtros" button
-      expect(find.byKey(const ValueKey('hide_filters_button')), findsOneWidget);
-      expect(find.text('Ocultar filtros'), findsOneWidget);
-
-      // Tap on-screen "Ocultar filtros"
-      await tester.tap(find.byKey(const ValueKey('hide_filters_button')));
-      await tester.pumpAndSettle();
-
-      // Search bar remains visible, extra filters hidden, on-screen "Mostrar filtros" button visible
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Geladeira'), findsNothing);
-      expect(find.byKey(const ValueKey('show_filters_button')), findsOneWidget);
-
-      // Tap on-screen "Mostrar filtros"
-      await tester.tap(find.byKey(const ValueKey('show_filters_button')));
-      await tester.pumpAndSettle();
-
-      // Filters and location buttons visible again
-      expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Geladeira'), findsOneWidget);
     });
 
     testWidgets('ProductThumb renders Image.file when photoPath exists, taking priority over imageUrl', (tester) async {

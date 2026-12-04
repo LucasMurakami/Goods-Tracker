@@ -15,7 +15,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            activePantryItemsProvider.overrideWith((ref) => Stream.value(<PantryItemWithProduct>[])),
+            allActivePantryItemsStreamProvider.overrideWith((ref) => Stream.value(<PantryItemWithProduct>[])),
           ],
           child: const MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -26,7 +26,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('Tudo sob controle'), findsOneWidget);
+      expect(find.text('Nenhum aviso agora'), findsOneWidget);
     });
 
     testWidgets('renders alerts and does not overflow on narrow physical screens (w <= 158)', (tester) async {
@@ -85,7 +85,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            activePantryItemsProvider.overrideWith((ref) => Stream.value([expiredItem, urgentItem])),
+            allActivePantryItemsStreamProvider.overrideWith((ref) => Stream.value([expiredItem, urgentItem])),
             clockProvider.overrideWithValue(FixedClock(fixedDate)),
           ],
           child: const MaterialApp(
@@ -101,8 +101,8 @@ void main() {
       // Verify items and metrics are displayed
       expect(find.text('Queijo Minas Frescal Muito Longo'), findsOneWidget);
       expect(find.text('Iogurte Natural Integral 170g'), findsOneWidget);
-      expect(find.text('VENCIDOS'), findsOneWidget);
-      expect(find.text('URGENTES'), findsOneWidget);
+      expect(find.text('Vencidos'), findsOneWidget);
+      expect(find.text('Urgentes'), findsOneWidget);
 
       // Verify no RenderFlex overflow exception occurred
       expect(tester.takeException(), isNull);
@@ -153,7 +153,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            activePantryItemsProvider.overrideWith((ref) => Stream.value([expiredItem])),
+            allActivePantryItemsStreamProvider.overrideWith((ref) => Stream.value([expiredItem])),
             clockProvider.overrideWithValue(FixedClock(fixedDate)),
           ],
           child: MaterialApp.router(
@@ -172,6 +172,55 @@ void main() {
 
       expect(navigatedLocation, equals('/pantry/item/42'));
       expect(find.text('Item Detail: 42'), findsOneWidget);
+    });
+
+    testWidgets('alerts and the tab badge ignore the pantry search/location filter', (tester) async {
+      final fixedDate = DateTime(2026, 10, 8, 12, 0);
+      final expiredMilk = PantryItemWithProduct(
+        item: PantryItem(
+          id: 7,
+          productId: 70,
+          quantity: 1,
+          fullnessPercent: 100,
+          expirationDate: fixedDate.subtract(const Duration(days: 2)),
+          location: 'fridge',
+          status: 'active',
+          addedAt: fixedDate.subtract(const Duration(days: 9)),
+        ),
+        product: Product(
+          id: 70,
+          name: 'Leite',
+          categoryKey: 'dairy',
+          source: 'manual',
+          createdAt: DateTime(2026, 10, 1),
+        ),
+      );
+
+      late WidgetRef capturedRef;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            allActivePantryItemsStreamProvider.overrideWith((ref) => Stream.value([expiredMilk])),
+            // The Minha Dispensa list is filtered down to nothing (e.g. a search).
+            activePantryItemsProvider.overrideWithValue(const AsyncData(<PantryItemWithProduct>[])),
+            clockProvider.overrideWithValue(FixedClock(fixedDate)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                capturedRef = ref;
+                return const AlertsScreen();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Leite'), findsOneWidget);
+      expect(capturedRef.read(activeAlertsCountProvider), 1);
     });
   });
 }

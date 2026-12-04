@@ -42,12 +42,71 @@ class Gs1Parser {
       }
     }
 
-    // 3. Plain standard 8/12/13/14 digit barcode
+    // 3. Raw GS1 element string, as GS1 DataMatrix / GS1-128 deliver it:
+    //    optional symbology id or FNC1, then "01" + 14 digits, maybe "17…".
+    if (gtin == null) {
+      final element = RegExp(r'^(?:\][A-Za-z]\d)??01(\d{14})').firstMatch(raw.trim());
+      if (element != null) {
+        gtin = element.group(1);
+        expiry ??= _expiryFromElements(raw.trim().substring(element.end));
+      }
+    }
+
+    // 4. Plain standard 8/12/13/14 digit barcode
     if (gtin == null && RegExp(r'^\d{8,14}$').hasMatch(raw.trim())) {
       gtin = raw.trim();
     }
 
     return Gs1ParseResult(gtin: gtin, expirationDate: expiry);
+  }
+
+  /// The product code to look up for a scanned value, or null when the value
+  /// is not a trustworthy product code. A blurry or tilted EAN-13 sometimes
+  /// decodes as a few digits of another symbology; those fail the check digit
+  /// and are ignored, so the camera keeps looking instead of opening the form
+  /// with a wrong code.
+  static String? productCode(String raw) {
+    final gtin = parse(raw).gtin;
+    if (gtin == null || !isValidGtin(gtin)) return null;
+    return gtin;
+  }
+
+  /// GTIN-8/12/13/14 with a correct check digit.
+  static bool isValidGtin(String code) {
+    if (!RegExp(r'^\d+$').hasMatch(code)) return false;
+    if (![8, 12, 13, 14].contains(code.length)) return false;
+    if (RegExp(r'^0+$').hasMatch(code)) return false;
+    final digits = code.split('').map(int.parse).toList();
+    final check = digits.removeLast();
+    var sum = 0;
+    for (var i = 0; i < digits.length; i++) {
+      // Weights alternate 3,1,3… counting from the digit next to the check digit.
+      final weight = (digits.length - i) % 2 == 1 ? 3 : 1;
+      sum += digits[i] * weight;
+    }
+    return (10 - sum % 10) % 10 == check;
+  }
+
+  /// Walks the GS1 fields after the GTIN (17 = expiry, 10 = lot, 21 = serial;
+  /// variable-length fields end at an FNC1 / GS character) to find AI 17.
+  static DateTime? _expiryFromElements(String rest) {
+    var s = rest;
+    while (s.isNotEmpty) {
+      if (s.startsWith('')) {
+        s = s.substring(1);
+        continue;
+      }
+      final ai17 = RegExp(r'^17(\d{6})').firstMatch(s);
+      if (ai17 != null) return _parseYyMmDd(ai17.group(1)!);
+      if (s.startsWith('10') || s.startsWith('21')) {
+        final end = s.indexOf('');
+        if (end < 0) return null;
+        s = s.substring(end + 1);
+        continue;
+      }
+      return null;
+    }
+    return null;
   }
 
   static DateTime? _parseYyMmDd(String str) {
