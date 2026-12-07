@@ -42,6 +42,9 @@ void main() {
         item: PantryItem(
           id: 1,
           productId: 10,
+          pantryId: 'personal',
+          syncId: 'test-item-1',
+          updatedAt: fixedDate,
           quantity: 5,
           fullnessPercent: 100,
           expirationDate: fixedDate.subtract(const Duration(days: 3)),
@@ -51,6 +54,9 @@ void main() {
         ),
         product: Product(
           id: 10,
+          pantryId: 'personal',
+          syncId: 'test-prod-10',
+          updatedAt: DateTime(2026, 10, 1),
           barcode: '7891000200300',
           name: 'Queijo Minas Frescal Muito Longo',
           brand: 'Laticínios da Serra Nobre',
@@ -64,6 +70,9 @@ void main() {
         item: PantryItem(
           id: 2,
           productId: 20,
+          pantryId: 'personal',
+          syncId: 'test-item-2',
+          updatedAt: fixedDate,
           quantity: 2,
           fullnessPercent: 100,
           expirationDate: fixedDate.add(const Duration(days: 1)),
@@ -73,6 +82,9 @@ void main() {
         ),
         product: Product(
           id: 20,
+          pantryId: 'personal',
+          syncId: 'test-prod-20',
+          updatedAt: DateTime(2026, 10, 1),
           barcode: '7891000200301',
           name: 'Iogurte Natural Integral 170g',
           brand: 'Nestlé Especialidades',
@@ -114,6 +126,9 @@ void main() {
         item: PantryItem(
           id: 42,
           productId: 10,
+          pantryId: 'personal',
+          syncId: 'test-item-42',
+          updatedAt: fixedDate,
           quantity: 1,
           fullnessPercent: 100,
           expirationDate: fixedDate.subtract(const Duration(days: 1)),
@@ -123,6 +138,9 @@ void main() {
         ),
         product: Product(
           id: 10,
+          pantryId: 'personal',
+          syncId: 'test-prod-10b',
+          updatedAt: DateTime(2026, 10, 1),
           barcode: '7891234567890',
           name: 'Iogurte Morango',
           brand: 'Danone',
@@ -180,6 +198,9 @@ void main() {
         item: PantryItem(
           id: 7,
           productId: 70,
+          pantryId: 'personal',
+          syncId: 'test-item-7',
+          updatedAt: fixedDate,
           quantity: 1,
           fullnessPercent: 100,
           expirationDate: fixedDate.subtract(const Duration(days: 2)),
@@ -189,6 +210,9 @@ void main() {
         ),
         product: Product(
           id: 70,
+          pantryId: 'personal',
+          syncId: 'test-prod-70',
+          updatedAt: DateTime(2026, 10, 1),
           name: 'Leite',
           categoryKey: 'dairy',
           source: 'manual',

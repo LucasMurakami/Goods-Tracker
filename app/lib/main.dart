@@ -6,7 +6,7 @@ import 'package:dispensa_livre/dev/demo_seed.dart';
 import 'package:dispensa_livre/features/alerts/notifications/reminder_providers.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final container = ProviderContainer();
   if (DemoSeed.enabled) {
@@ -14,7 +14,7 @@ void main() {
     DemoSeed.seedIfEmpty(container.read(pantryRepositoryProvider));
   }
   // Never throws: resolves to false where reminders aren't supported.
-  container.read(reminderSchedulerProvider).initialize(
+  await container.read(reminderSchedulerProvider).initialize(
     onNotificationTap: (payload) {
       if (payload != null && payload.startsWith('/')) appRouter.go(payload);
     },

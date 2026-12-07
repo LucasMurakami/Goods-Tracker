@@ -53,7 +53,11 @@ class UserCatalogSource implements ProductLookupSource {
     final cleanBarcode = barcode.trim();
     if (cleanBarcode.isEmpty) return null;
 
-    final product = await (db.select(db.products)..where((tbl) => tbl.barcode.equals(cleanBarcode))).getSingleOrNull();
+    final product = await (db.select(db.products)
+          ..where((tbl) => tbl.barcode.equals(cleanBarcode) & tbl.deletedAt.isNull())
+          ..orderBy([(tbl) => OrderingTerm.desc(tbl.updatedAt)])
+          ..limit(1))
+        .getSingleOrNull();
 
     if (product == null) return null;
 
@@ -146,15 +150,28 @@ class SeedSource implements ProductLookupSource {
 
     return null;
   }
+
+  void dispose() {
+    _seedDb?.dispose();
+    _seedDb = null;
+  }
 }
 
 /// 3. Open Food Facts Source: calls the OFF REST API v2 with a 5s timeout and specific User-Agent
 class OpenFoodFactsSource implements ProductLookupSource {
   final http.Client client;
+  final bool _ownsClient;
   final Duration timeout;
 
   OpenFoodFactsSource({http.Client? client, this.timeout = const Duration(seconds: 5)})
-    : client = client ?? http.Client();
+    : client = client ?? http.Client(),
+      _ownsClient = client == null;
+
+  void dispose() {
+    if (_ownsClient) {
+      client.close();
+    }
+  }
 
   static const String userAgent = 'DispensaLivre/0.1 (Android; contact@dispensalivre.app)';
 
@@ -322,9 +339,20 @@ class ProductLookupService {
     }
     return null;
   }
+  void dispose() {
+    for (final source in sources) {
+      if (source is SeedSource) {
+        source.dispose();
+      } else if (source is OpenFoodFactsSource) {
+        source.dispose();
+      }
+    }
+  }
 }
 
 final productLookupServiceProvider = Provider<ProductLookupService>((ref) {
   final db = ref.watch(databaseProvider);
-  return ProductLookupService.standard(db: db);
+  final service = ProductLookupService.standard(db: db);
+  ref.onDispose(service.dispose);
+  return service;
 });

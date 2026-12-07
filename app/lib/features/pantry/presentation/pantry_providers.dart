@@ -4,6 +4,7 @@ import 'package:dispensa_livre/core/db/database.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
+import 'package:dispensa_livre/features/family/data/family_sync_service.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -14,7 +15,11 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final pantryRepositoryProvider = Provider<PantryRepository>((ref) {
   final db = ref.watch(databaseProvider);
-  return PantryRepository(db, clock: ref.watch(clockProvider));
+  return PantryRepository(
+    db,
+    clock: ref.watch(clockProvider),
+    onFamilyMutation: () => ref.read(familySyncServiceProvider).scheduleDebouncedSync(),
+  );
 });
 
 // Location filter: 'all' | 'pantry' | 'fridge' | 'freezer' | 'lavabo'
@@ -106,14 +111,146 @@ class LocationItemCounts {
   }
 }
 
+final familyPantriesStreamProvider = StreamProvider<List<Pantry>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.pantries)..where((t) => t.id.isNotValue('personal'))).watch();
+});
+
+final familyPantryStreamProvider = Provider<AsyncValue<Pantry?>>((ref) {
+  final activeId = ref.watch(activePantryProvider);
+  return ref.watch(familyPantriesStreamProvider).whenData((families) {
+    if (families.isEmpty) return null;
+    if (activeId != 'personal') {
+      for (final f in families) {
+        if (f.id == activeId) return f;
+      }
+    }
+    return families.first;
+  });
+});
+
+class ActivePantryNotifier extends Notifier<String> {
+  bool _manuallySet = false;
+
+  @override
+  String build() => 'personal';
+
+  void setPantry(String pantryId) {
+    _manuallySet = true;
+    state = pantryId;
+  }
+
+  void applyDefaultIfUnset(String pantryId) {
+    if (!_manuallySet && state != pantryId) {
+      state = pantryId;
+    }
+  }
+}
+
+final activePantryProvider = NotifierProvider<ActivePantryNotifier, String>(ActivePantryNotifier.new);
+
+class DefaultPantryNotifier extends Notifier<String> {
+  static const _prefKey = 'default_pantry_id';
+
+  @override
+  String build() {
+    _load();
+    return 'personal';
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
+    final saved = prefs.getString(_prefKey);
+    if (saved != null && saved.isNotEmpty) {
+      state = saved;
+      ref.read(activePantryProvider.notifier).applyDefaultIfUnset(saved);
+    }
+  }
+
+  Future<void> setDefaultPantry(String pantryId, {bool switchActive = true}) async {
+    state = pantryId;
+    if (switchActive) {
+      ref.read(activePantryProvider.notifier).setPantry(pantryId);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKey, pantryId);
+  }
+}
+
+final defaultPantryProvider = NotifierProvider<DefaultPantryNotifier, String>(DefaultPantryNotifier.new);
+
+class AlertPantriesNotifier extends Notifier<Set<String>?> {
+  static const _prefCustomizedKey = 'alert_pantries_customized';
+  static const _prefIdsKey = 'alert_pantry_ids';
+
+  @override
+  Set<String>? build() {
+    _load();
+    return null;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted) return;
+    if (prefs.getBool(_prefCustomizedKey) == true) {
+      state = (prefs.getStringList(_prefIdsKey) ?? const []).toSet();
+    }
+  }
+
+  Future<void> togglePantry(String pantryId, bool enabled) async {
+    final next = {...(state ?? {ref.read(defaultPantryProvider)})};
+    if (enabled) {
+      next.add(pantryId);
+    } else {
+      next.remove(pantryId);
+    }
+    state = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefCustomizedKey, true);
+    await prefs.setStringList(_prefIdsKey, next.toList());
+  }
+
+  Future<void> removePantry(String pantryId) async {
+    final current = state;
+    if (current == null || !current.contains(pantryId)) return;
+    final next = {...current}..remove(pantryId);
+    state = next;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_prefIdsKey, next.toList());
+  }
+}
+
+final alertPantriesProvider =
+    NotifierProvider<AlertPantriesNotifier, Set<String>?>(AlertPantriesNotifier.new);
+
+final effectiveAlertPantriesProvider = Provider<Set<String>>((ref) {
+  final custom = ref.watch(alertPantriesProvider);
+  final defaultPantry = ref.watch(defaultPantryProvider);
+  return custom ?? {defaultPantry};
+});
+
+final alertEligiblePantryItemsProvider = Provider<AsyncValue<List<PantryItemWithProduct>>>((ref) {
+  final enabledPantries = ref.watch(effectiveAlertPantriesProvider);
+  return ref.watch(allActivePantryItemsStreamProvider).whenData(
+    (items) => items.where((it) => enabledPantries.contains(it.item.pantryId)).toList(),
+  );
+});
+
+final scopedActivePantryItemsProvider = StreamProvider<List<PantryItemWithProduct>>((ref) {
+  final repo = ref.watch(pantryRepositoryProvider);
+  final pantryId = ref.watch(activePantryProvider);
+  return repo.watchActiveItems(pantryId: pantryId);
+});
+
 final allActivePantryItemsStreamProvider = StreamProvider<List<PantryItemWithProduct>>((ref) {
   final repo = ref.watch(pantryRepositoryProvider);
   return repo.watchActiveItems();
 });
 
 final pantryLocationCountsProvider = Provider<LocationItemCounts>((ref) {
-  final allItemsAsync = ref.watch(allActivePantryItemsStreamProvider);
-  return allItemsAsync.when(
+  final scopedItemsAsync = ref.watch(scopedActivePantryItemsProvider);
+  return scopedItemsAsync.when(
     data: (items) {
       int pantry = 0;
       int fridge = 0;
@@ -152,7 +289,7 @@ final activePantryItemsProvider = Provider<AsyncValue<List<PantryItemWithProduct
   final catFilter = ref.watch(pantryCategoryFilterProvider);
   final search = PantrySearch(ref.watch(pantrySearchQueryProvider));
 
-  return ref.watch(allActivePantryItemsStreamProvider).whenData((items) {
+  return ref.watch(scopedActivePantryItemsProvider).whenData((items) {
     return items.where((it) {
       if (locFilter != 'all' && it.item.location != locFilter) return false;
       if (catFilter != 'all' && it.product.categoryKey != catFilter) return false;
@@ -314,7 +451,7 @@ final pantrySelectionModeProvider = NotifierProvider<PantrySelectionModeNotifier
 final activeAlertsCountProvider = Provider<int>((ref) {
   final clock = ref.watch(clockProvider);
   final now = clock.now();
-  final itemsAsync = ref.watch(allActivePantryItemsStreamProvider);
+  final itemsAsync = ref.watch(alertEligiblePantryItemsProvider);
   final items = itemsAsync.asData?.value ?? const [];
   int count = 0;
   for (final it in items) {

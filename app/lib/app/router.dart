@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dispensa_livre/core/widgets/floating_dock_nav_bar.dart';
 import 'package:dispensa_livre/features/alerts/presentation/alerts_screen.dart';
+import 'package:dispensa_livre/features/family/presentation/family_join_screen.dart';
+import 'package:dispensa_livre/features/family/presentation/family_settings_screen.dart';
+import 'package:dispensa_livre/features/family/presentation/family_setup_screen.dart';
+import 'package:dispensa_livre/features/family/presentation/family_transfer_screen.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_item_detail_screen.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_screen.dart';
@@ -76,8 +80,11 @@ final appRouter = GoRouter(
                   path: 'item/:id',
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
-                    final id = int.parse(state.pathParameters['id']!);
-                    return PantryItemDetailScreen(itemId: id);
+                    final id = int.tryParse(state.pathParameters['id'] ?? '');
+                    if (id != null) {
+                      return PantryItemDetailScreen(itemId: id);
+                    }
+                    return const PantryScreen();
                   },
                 ),
                 GoRoute(
@@ -143,13 +150,50 @@ final appRouter = GoRouter(
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const SettingsScreen(),
     ),
+    // Family
+    GoRoute(
+      path: '/family/setup',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const FamilySetupScreen(),
+    ),
+    GoRoute(
+      path: '/family/join',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const FamilyJoinScreen(),
+    ),
+    GoRoute(
+      path: '/family/settings',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final initialFamilyId = state.extra as String?;
+        return FamilySettingsScreen(initialFamilyId: initialFamilyId);
+      },
+    ),
+    GoRoute(
+      path: '/family/transfer',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) {
+        final extra = state.extra;
+        if (extra is Map<String, dynamic>) {
+          return FamilyTransferScreen(
+            familyId: extra['familyId'] as String?,
+            initialSelectedIds: extra['initialSelectedIds'] as List<int>?,
+          );
+        }
+        final ids = extra as List<int>?;
+        return FamilyTransferScreen(initialSelectedIds: ids);
+      },
+    ),
     // Item Detail Root Fallback
     GoRoute(
       path: '/item/:id',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) {
-        final id = int.parse(state.pathParameters['id']!);
-        return PantryItemDetailScreen(itemId: id);
+        final id = int.tryParse(state.pathParameters['id'] ?? '');
+        if (id != null) {
+          return PantryItemDetailScreen(itemId: id);
+        }
+        return const PantryScreen();
       },
     ),
   ],

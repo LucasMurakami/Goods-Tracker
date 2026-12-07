@@ -79,6 +79,7 @@ class ReminderScheduler {
     required List<DigestItem> items,
     TimeOfDay reminderTime = const TimeOfDay(hour: 9, minute: 0),
     DateTime? startingFrom,
+    bool includeCheckIn = true,
   }) async {
     if (!await initialize()) return;
 
@@ -137,18 +138,20 @@ class ReminderScheduler {
     }
 
     // Day 15 gentle check-in fallback
-    final scheduledDay15 = reminderOn(now.add(const Duration(days: 15)));
+    if (includeCheckIn) {
+      final scheduledDay15 = reminderOn(now.add(const Duration(days: 15)));
 
-    if (scheduledDay15.isAfter(nowTz)) {
-      await notificationsPlugin.zonedSchedule(
-        id: _checkInId,
-        title: _l10n.appTitle,
-        body: _l10n.reminderCheckInBody,
-        scheduledDate: scheduledDay15,
-        notificationDetails: notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: '/alerts',
-      );
+      if (scheduledDay15.isAfter(nowTz)) {
+        await notificationsPlugin.zonedSchedule(
+          id: _checkInId,
+          title: _l10n.appTitle,
+          body: _l10n.reminderCheckInBody,
+          scheduledDate: scheduledDay15,
+          notificationDetails: notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: '/alerts',
+        );
+      }
     }
   }
 }

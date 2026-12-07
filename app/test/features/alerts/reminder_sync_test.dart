@@ -105,8 +105,8 @@ void main() {
     expect(plugin.initializeCount, 1);
     expect(scheduledIds(), [115]);
     final checkIn = plugin.scheduled.single;
-    expect(checkIn.title, 'Dispensa Livre');
-    expect(checkIn.body, 'Abra o Dispensa Livre para conferir a validade dos seus produtos.');
+    expect(checkIn.title, 'Despensa Livre');
+    expect(checkIn.body, 'Abra o Despensa Livre para conferir a validade dos seus produtos.');
     expect((checkIn.date.year, checkIn.date.month, checkIn.date.day), (2026, 10, 22));
     expect((checkIn.date.hour, checkIn.date.minute), (18, 30));
   });

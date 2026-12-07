@@ -1,0 +1,27 @@
+name = "dispensa-livre-family-worker"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+routes = [
+  { pattern = "despensa-api.pinckmax.com.br", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dispensa-livre-family"
+database_id = "60e2e9f7-6b9c-4b77-8fc2-0f95341699de"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "dispensa-livre-storage"
+
+[triggers]
+crons = ["0 6 * * *"]

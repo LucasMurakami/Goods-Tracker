@@ -2,7 +2,7 @@ name: dispensa_livre
 description: "Dispensa Livre - organizador de despensa acessivel para idosos."
 publish_to: 'none'
 
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.13.5
@@ -45,6 +45,10 @@ dependencies:
 
   # UI Components
   shadcn_ui: ^0.57.1
+  qr_flutter: ^4.1.0
+
+  # Utilities
+  uuid: ^4.5.1
 
 dev_dependencies:
   flutter_test:

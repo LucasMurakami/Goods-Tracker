@@ -160,7 +160,7 @@ void main() {
       expect(find.text('Remover produto?'), findsOneWidget);
 
       // Confirm removal
-      await tester.tap(find.text('Remover da dispensa').last);
+      await tester.tap(find.text('Remover da despensa').last);
       await tester.pump(const Duration(milliseconds: 500));
 
       // Item soft-deleted
@@ -220,7 +220,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Initially 3 items are present, normal AppBar without checklist icon shortcut
-      expect(find.text('Minha Dispensa'), findsOneWidget);
+      expect(find.text('Minha Despensa'), findsOneWidget);
       expect(find.byIcon(Icons.checklist_rounded), findsNothing);
 
       // Long press an item card to enter bulk selection mode
@@ -239,6 +239,11 @@ void main() {
       expect(find.text('Desmarcar todos'), findsOneWidget);
 
       // Deselect 1 item by tapping on it
+      await tester.scrollUntilVisible(
+        find.text('Maçã Fuji'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Maçã Fuji'));
       await tester.pumpAndSettle();
 
@@ -259,12 +264,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Selection mode exited, remaining active item is Maçã Fuji
-      expect(find.text('Minha Dispensa'), findsOneWidget);
+      expect(find.text('Minha Despensa'), findsOneWidget);
       var activeItems = await (db.select(db.pantryItems)..where((t) => t.status.equals('active'))).get();
       expect(activeItems.length, 1);
 
       // Undo snackbar is visible
-      expect(find.text('2 produtos removidos da dispensa'), findsOneWidget);
+      expect(find.text('2 produtos removidos da despensa'), findsOneWidget);
       expect(find.text('DESFAZER'), findsOneWidget);
 
       // Tap "Desfazer"
@@ -343,7 +348,7 @@ void main() {
 
       // Batch removal bottom sheet appears!
       expect(find.text('Remover compras'), findsOneWidget);
-      expect(find.text('Marque as compras que saem da dispensa:'), findsOneWidget);
+      expect(find.text('Marque as compras que saem da despensa:'), findsOneWidget);
 
       // Select Compra 1 in the sheet
       await tester.tap(find.textContaining('Compra 1').last);
@@ -359,7 +364,7 @@ void main() {
 
       // Confirmation dialog appears
       expect(find.text('Remover 1 compra?'), findsOneWidget);
-      await tester.tap(find.text('Remover da dispensa').last);
+      await tester.tap(find.text('Remover da despensa').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

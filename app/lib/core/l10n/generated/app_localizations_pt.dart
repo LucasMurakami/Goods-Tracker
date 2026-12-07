@@ -10,10 +10,10 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
-  String get appTitle => 'Dispensa Livre';
+  String get appTitle => 'Despensa Livre';
 
   @override
-  String get navPantry => 'Minha Dispensa';
+  String get navPantry => 'Minha Despensa';
 
   @override
   String get navAdd => 'Adicionar';
@@ -25,7 +25,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get navSettings => 'Configurações';
 
   @override
-  String get pantryEmptyTitle => 'Sua dispensa está vazia';
+  String get pantryEmptyTitle => 'Sua despensa está vazia';
 
   @override
   String get pantryEmptySubtitle =>
@@ -153,7 +153,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get btnAddAnother => 'Adicionar outro';
 
   @override
-  String get btnViewPantry => 'Ver minha dispensa';
+  String get btnViewPantry => 'Ver minha despensa';
 
   @override
   String get actionUsedOne => 'Usei 1';
@@ -259,7 +259,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String savedSuccess(Object productName) {
-    return 'Pronto! Guardamos $productName na sua dispensa.';
+    return 'Pronto! Guardamos $productName na sua despensa.';
   }
 
   @override
@@ -275,7 +275,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsNotificationTime => 'Horário do lembrete diário';
 
   @override
-  String get settingsViewModeTitle => 'Visualização da dispensa';
+  String get settingsViewModeTitle => 'Visualização da despensa';
 
   @override
   String get settingsViewModeSubtitle =>
@@ -296,7 +296,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Exibe fotos grandes dos produtos em cartões lado a lado.';
 
   @override
-  String get settingsAbout => 'Sobre o Dispensa Livre';
+  String get settingsAbout => 'Sobre o Despensa Livre';
 
   @override
   String get settingsAboutDescription =>
@@ -357,17 +357,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get expiryNoDate => 'Este produto não tem data de validade';
 
   @override
-  String get actionRemove => 'Remover da dispensa';
+  String get actionRemove => 'Remover da despensa';
 
   @override
   String get confirmRemoveTitle => 'Remover produto?';
 
   @override
   String get confirmRemoveMessage =>
-      'O produto será removido da sua dispensa ativa, mas continuará salvo no histórico.';
+      'O produto será removido da sua despensa ativa, mas continuará salvo no histórico.';
 
   @override
-  String get itemRemovedSuccess => 'Produto removido da dispensa';
+  String get itemRemovedSuccess => 'Produto removido da despensa';
 
   @override
   String get scannerLoadingTitle => 'Iniciando a câmera...';
@@ -412,7 +412,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get scannerSearchingLocal =>
-      'Consultando histórico da sua dispensa...';
+      'Consultando histórico da sua despensa...';
 
   @override
   String get scannerSearchingOnline => 'Buscando dados no catálogo online...';
@@ -458,15 +458,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get bulkConfirmRemoveMessage =>
-      'Os produtos selecionados serão removidos da sua dispensa ativa. Você poderá desfazer caso tenha removido por engano.';
+      'Os produtos selecionados serão removidos da sua despensa ativa. Você poderá desfazer caso tenha removido por engano.';
 
   @override
   String bulkRemoveSuccess(num count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count produtos removidos da dispensa',
-      one: '1 produto removido da dispensa',
+      other: '$count produtos removidos da despensa',
+      one: '1 produto removido da despensa',
     );
     return '$_temp0';
   }
@@ -478,21 +478,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get batchRemoveSideBySide => 'Remover compra';
 
   @override
-  String get batchConfirmRemoveTitle => 'Remover lote da dispensa?';
+  String get batchConfirmRemoveTitle => 'Remover lote da despensa?';
 
   @override
   String get batchConfirmRemoveMessage =>
-      'Tem certeza de que deseja remover este lote da dispensa?';
+      'Tem certeza de que deseja remover este lote da despensa?';
 
   @override
-  String get batchRemovedSuccess => 'Lote removido da dispensa';
+  String get batchRemovedSuccess => 'Lote removido da despensa';
 
   @override
   String get batchRemovalSheetTitle => 'Remover compras';
 
   @override
   String get batchRemovalSheetSubtitle =>
-      'Marque as compras que saem da dispensa:';
+      'Marque as compras que saem da despensa:';
 
   @override
   String get batchRemoveSelected => 'Remover lote(s) selecionado(s)';
@@ -502,7 +502,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get confirmDiscardMessage =>
-      'Ele sai da sua dispensa e fica anotado como desperdício. Você pode desfazer logo depois.';
+      'Ele sai da sua despensa e fica anotado como desperdício. Você pode desfazer logo depois.';
 
   @override
   String get btnDiscard => 'Sim, joguei fora';
@@ -651,7 +651,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String batchRemoveOneMessage(String product, String quantity) {
-    return '$product: $quantity. Ela sai da sua dispensa, mas você pode desfazer logo depois.';
+    return '$product: $quantity. Ela sai da sua despensa, mas você pode desfazer logo depois.';
   }
 
   @override
@@ -670,8 +670,8 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count compras de \"$product\" saem da sua dispensa.',
-      one: '1 compra de \"$product\" sai da sua dispensa.',
+      other: '$count compras de \"$product\" saem da sua despensa.',
+      one: '1 compra de \"$product\" sai da sua despensa.',
     );
     return '$_temp0 Você pode desfazer logo depois.';
   }
@@ -696,7 +696,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get bulkHintTapItems => 'Toque nos produtos para marcar';
 
   @override
-  String get bulkHintRemove => 'Remover da dispensa';
+  String get bulkHintRemove => 'Remover da despensa';
 
   @override
   String get bulkConfirmYesOne => 'Sim, remover';
@@ -714,13 +714,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get loadError =>
-      'Não foi possível carregar a dispensa. Feche e abra o app de novo.';
+      'Não foi possível carregar a despensa. Feche e abra o app de novo.';
 
   @override
   String get detailTitle => 'Produto';
 
   @override
-  String get detailNotFound => 'Este produto não está mais na sua dispensa.';
+  String get detailNotFound => 'Este produto não está mais na sua despensa.';
 
   @override
   String get detailChangePhoto => 'Trocar foto';
@@ -782,7 +782,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String finishedDone(String product) {
-    return '$product acabou e saiu da dispensa.';
+    return '$product acabou e saiu da despensa.';
   }
 
   @override
@@ -933,7 +933,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String doneMessage(String product) {
-    return '$product foi guardado na sua dispensa.';
+    return '$product foi guardado na sua despensa.';
   }
 
   @override
@@ -986,7 +986,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get scannerTorchLabel => 'Lanterna';
 
   @override
-  String get navPantryShort => 'Dispensa';
+  String get navPantryShort => 'Despensa';
 
   @override
   String get productPhotoOptional => 'Foto do produto (opcional)';
@@ -1054,7 +1054,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsPermissionMessage =>
-      'Para que o Dispensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.';
+      'Para que o Despensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.';
 
   @override
   String get settingsPermissionLater => 'Agora não';
@@ -1116,7 +1116,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get reminderCheckInBody =>
-      'Abra o Dispensa Livre para conferir a validade dos seus produtos.';
+      'Abra o Despensa Livre para conferir a validade dos seus produtos.';
 
   @override
   String get receiptEntryTitle => 'Ler nota fiscal';
@@ -1195,7 +1195,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Desmarque o que não vai guardar. Toque para mudar.';
 
   @override
-  String get receiptSaveShort => 'Guardar na dispensa';
+  String get receiptSaveShort => 'Guardar na despensa';
 
   @override
   String get receiptNoExpiry => 'Sem validade';
@@ -1225,8 +1225,8 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Pronto! $count produtos guardados na dispensa.',
-      one: 'Pronto! 1 produto guardado na dispensa.',
+      other: 'Pronto! $count produtos guardados na despensa.',
+      one: 'Pronto! 1 produto guardado na despensa.',
     );
     return '$_temp0';
   }
@@ -1259,7 +1259,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get receiptLeaveMessage =>
-      'Os produtos desta nota ainda não foram guardados na dispensa.';
+      'Os produtos desta nota ainda não foram guardados na despensa.';
 
   @override
   String get receiptLeaveConfirm => 'Sair sem guardar';

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
+import 'package:dispensa_livre/core/db/database.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
@@ -16,6 +17,7 @@ import 'package:dispensa_livre/core/widgets/undo_snackbar.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:dispensa_livre/features/categories/domain/expiry_status.dart';
 import 'package:dispensa_livre/features/categories/presentation/category_selection_sheet.dart';
+import 'package:dispensa_livre/features/family/data/family_sync_service.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
@@ -29,6 +31,10 @@ class PantryScreen extends ConsumerStatefulWidget {
 }
 
 class _PantryScreenState extends ConsumerState<PantryScreen> {
+  static const int _pageSize = 20;
+  int _currentPage = 1;
+  String _paginationScopeKey = '';
+  final ScrollController _scrollController = ScrollController();
   late TextEditingController _searchController;
   final Set<int> _expandedProductIds = {};
   bool _isSelectionMode = false;
@@ -40,10 +46,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: ref.read(pantrySearchQueryProvider));
+    _isSelectionMode = ref.read(pantrySelectionModeProvider);
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -106,7 +114,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final clock = ref.watch(clockProvider);
     final now = clock.now();
     final itemsAsync = ref.watch(activePantryItemsProvider);
-    final allItems = ref.watch(allActivePantryItemsStreamProvider).asData?.value ?? const [];
+    final allItems = ref.watch(alertEligiblePantryItemsProvider).asData?.value ?? const [];
     final groupedAsync = ref.watch(groupedActivePantryItemsProvider);
     final selectedLocFilter = ref.watch(pantryLocationFilterProvider);
     final selectedCatFilter = ref.watch(pantryCategoryFilterProvider);
@@ -114,6 +122,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final sort = ref.watch(pantrySortProvider);
     final viewMode = ref.watch(pantryViewModeProvider);
     final locationCounts = ref.watch(pantryLocationCountsProvider);
+    final families = ref.watch(familyPantriesStreamProvider).asData?.value ?? const [];
+    final activePantry = ref.watch(activePantryProvider);
+    final providerSelectionMode = ref.watch(pantrySelectionModeProvider);
+    if (providerSelectionMode && !_isSelectionMode) {
+      _isSelectionMode = true;
+    }
 
     return PopScope(
       canPop: !_isSelectionMode,
@@ -123,48 +137,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         }
       },
       child: Scaffold(
-        appBar: _isSelectionMode
-            ? AppBar(
-                leading: IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: l10n.btnCancel,
-                  onPressed: _exitSelectionMode,
-                ),
-                title: Text(
-                  l10n.homeSelectedCount(_selectedItemIds.length),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.carbonBlack,
-                  ),
-                ),
-                actions: [
-                  itemsAsync.maybeWhen(
-                    data: (items) {
-                      final allIds = items.map((it) => it.item.id).toSet();
-                      final allSelected = allIds.isNotEmpty && allIds.every(_selectedItemIds.contains);
-                      return TextButton(
-                        onPressed: () => _toggleSelectAll(items),
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: Text(
-                          allSelected ? l10n.bulkDeselectAll : l10n.bulkSelectAll,
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            color: AppTheme.brandRed,
-                          ),
-                        ),
-                      );
-                    },
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              )
-            : null,
-        bottomNavigationBar: _isSelectionMode ? _buildSelectionBar(l10n) : null,
+        bottomNavigationBar: _isSelectionMode ? _buildSelectionBar(l10n, families, activePantry) : null,
         body: SafeArea(
           bottom: false,
           child: Center(
@@ -184,22 +157,51 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                       : groups.where((g) => _needsAttentionNow(g, now)).toList();
                   final rest = byName ? groups : groups.where((g) => !_needsAttentionNow(g, now)).toList();
 
-                  return CustomScrollView(
+                  final families = ref.watch(familyPantriesStreamProvider).asData?.value ?? const [];
+                  final activePantry = ref.watch(activePantryProvider);
+                  final scopeKey =
+                      '$activePantry|$selectedLocFilter|$selectedCatFilter|$searchQuery|$byName';
+                  if (scopeKey != _paginationScopeKey) {
+                    _paginationScopeKey = scopeKey;
+                    _currentPage = 1;
+                  }
+                  final totalPages = rest.isEmpty ? 1 : ((rest.length - 1) ~/ _pageSize) + 1;
+                  final currentPage = _currentPage.clamp(1, totalPages);
+                  _currentPage = currentPage;
+                  final visibleRest = rest
+                      .skip((currentPage - 1) * _pageSize)
+                      .take(_pageSize)
+                      .toList();
+
+                  final scrollView = CustomScrollView(
+                    controller: _scrollController,
                     slivers: [
-                      if (!_isSelectionMode) ...[
-                        SliverToBoxAdapter(child: _buildHeader(context, allItems, now, l10n)),
-                        SliverToBoxAdapter(child: _buildSearchField(searchQuery, l10n)),
-                        SliverToBoxAdapter(child: _buildLocationRow(selectedLocFilter, locationCounts, l10n)),
-                        SliverToBoxAdapter(
-                          child: _buildChipRow(
-                            context: context,
-                            selectedCatFilter: selectedCatFilter,
-                            selectedLocFilter: selectedLocFilter,
-                            hasItems: items != null && items.isNotEmpty,
-                            l10n: l10n,
-                          ),
+                      SliverToBoxAdapter(
+                        child: _buildHeader(
+                          context,
+                          allItems,
+                          items ?? const [],
+                          families,
+                          activePantry,
+                          now,
+                          l10n,
                         ),
-                      ],
+                      ),
+                      SliverToBoxAdapter(child: _buildSearchField(searchQuery, l10n)),
+                      SliverToBoxAdapter(child: _buildLocationRow(selectedLocFilter, locationCounts, l10n)),
+                      SliverToBoxAdapter(
+                        child: _buildChipRow(
+                          context: context,
+                          selectedCatFilter: selectedCatFilter,
+                          selectedLocFilter: selectedLocFilter,
+                          hasItems: items != null && items.isNotEmpty,
+                          l10n: l10n,
+                        ),
+                      ),
+                      if (_isSelectionMode)
+                        SliverToBoxAdapter(
+                          child: _buildInlineSelectionHeader(items ?? const [], l10n),
+                        ),
                       if (itemsAsync.hasError && items == null)
                         SliverFillRemaining(
                           hasScrollBody: false,
@@ -246,12 +248,25 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                                       : l10n.homeRestTitle} (${rest.length})',
                             ),
                           ),
-                          _buildGroupsSliver(rest, viewMode, now, l10n),
+                          _buildGroupsSliver(visibleRest, viewMode, now, l10n),
+                          if (totalPages > 1)
+                            SliverToBoxAdapter(
+                              child: _buildPaginationBar(currentPage, totalPages, rest.length),
+                            ),
                         ],
                         const SliverToBoxAdapter(child: SizedBox(height: 32)),
                       ],
                     ],
                   );
+                  if (activePantry != 'personal') {
+                    return RefreshIndicator(
+                      onRefresh: () => ref
+                          .read(familySyncServiceProvider)
+                          .syncNow(force: true),
+                      child: scrollView,
+                    );
+                  }
+                  return scrollView;
                 },
               ),
             ),
@@ -265,58 +280,51 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     return viewMode == 'grid' ? _buildProductSliverGrid(groups, now, l10n) : _buildProductSliverList(groups, now, l10n);
   }
 
-  Widget _buildSelectionBar(AppLocalizations l10n) {
-    return SafeArea(
+  Widget _buildInlineSelectionHeader(
+    List<PantryItemWithProduct> items,
+    AppLocalizations l10n,
+  ) {
+    final allIds = items.map((it) => it.item.id).toSet();
+    final allSelected = allIds.isNotEmpty && allIds.every(_selectedItemIds.contains);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppTheme.borderHairline, width: 1.0)),
-          boxShadow: [BoxShadow(color: Color(0x0F000000), offset: Offset(0, -2), blurRadius: 8)],
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppTheme.brandRedSoft,
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.homeSelectedCount(_selectedItemIds.length),
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.carbonBlack,
-                    ),
-                  ),
-                  Text(
-                    _selectedItemIds.isEmpty ? l10n.bulkHintTapItems : l10n.bulkHintRemove,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 15,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                ],
+              child: Text(
+                l10n.homeSelectedCount(_selectedItemIds.length),
+                style: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.carbonBlack,
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.swissRed,
-                minimumSize: const Size(0, 52),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            TextButton(
+              onPressed: () => _toggleSelectAll(items),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+              child: Text(
+                allSelected ? l10n.bulkDeselectAll : l10n.bulkSelectAll,
+                style: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: AppTheme.brandRed,
+                ),
               ),
-              icon: const Icon(Icons.delete_sweep_outlined, size: 22),
-              label: Text(
-                l10n.bulkRemoveButton(_selectedItemIds.length),
-                style: const TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w800, fontSize: 17),
-              ),
-              onPressed: _selectedItemIds.isEmpty
-                  ? null
-                  : () => _confirmBulkRemove(context, ref.read(pantryRepositoryProvider), l10n),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 20),
+              tooltip: l10n.btnCancel,
+              onPressed: _exitSelectionMode,
             ),
           ],
         ),
@@ -324,9 +332,533 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     );
   }
 
+  Widget _buildSelectionBar(
+    AppLocalizations l10n,
+    List<Pantry> families,
+    String activePantry,
+  ) {
+    final canSendToFamily = activePantry == 'personal' && families.isNotEmpty;
+    final canSendToPersonal = activePantry != 'personal';
+    final hasTransferAction = canSendToFamily || canSendToPersonal;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppTheme.borderHairline, width: 1.0)),
+        boxShadow: [BoxShadow(color: Color(0x0F000000), offset: Offset(0, -2), blurRadius: 8)],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: hasTransferAction
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        l10n.homeSelectedCount(_selectedItemIds.length),
+                        style: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.carbonBlack,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _selectedItemIds.isEmpty
+                              ? l10n.bulkHintTapItems
+                              : 'Escolha uma ação abaixo',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 13,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: Icon(canSendToFamily ? Icons.family_restroom : Icons.person_outline, size: 20),
+                            label: Text(
+                              canSendToFamily ? 'Enviar p/ Família' : 'Enviar p/ Pessoal',
+                              softWrap: true,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            onPressed: _selectedItemIds.isEmpty
+                                ? null
+                                : () {
+                                    if (canSendToFamily) {
+                                      _showTransferToFamilySheet(context, families);
+                                    } else {
+                                      _showTransferToPersonalSheet(context);
+                                    }
+                                  },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.swissRed,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                            label: Text(
+                              l10n.bulkRemoveButton(_selectedItemIds.length),
+                              softWrap: true,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                            onPressed: _selectedItemIds.isEmpty
+                                ? null
+                                : () => _confirmBulkRemove(
+                                      context,
+                                      ref.read(pantryRepositoryProvider),
+                                      l10n,
+                                    ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.homeSelectedCount(_selectedItemIds.length),
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.carbonBlack,
+                          ),
+                        ),
+                        Text(
+                          _selectedItemIds.isEmpty ? l10n.bulkHintTapItems : l10n.bulkHintRemove,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 13,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.swissRed,
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                    label: Text(
+                      l10n.bulkRemoveButton(_selectedItemIds.length),
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    onPressed: _selectedItemIds.isEmpty
+                        ? null
+                        : () => _confirmBulkRemove(context, ref.read(pantryRepositoryProvider), l10n),
+                  ),
+                ],
+              ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showTransferToFamilySheet(
+    BuildContext context,
+    List<Pantry> families,
+  ) async {
+    String selectedFamilyId = families.first.id;
+    bool isTransferring = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final targetFamily =
+                families.where((f) => f.id == selectedFamilyId).firstOrNull ??
+                    families.first;
+
+            Future<void> runTransfer({required bool removeFromPersonal}) async {
+              setSheetState(() => isTransferring = true);
+              try {
+                final count = _selectedItemIds.length;
+                await ref.read(pantryRepositoryProvider).transferItemsToFamily(
+                      familyId: targetFamily.id,
+                      itemIds: _selectedItemIds.toList(),
+                      removeFromPersonal: removeFromPersonal,
+                    );
+                ref.read(familySyncServiceProvider).scheduleDebouncedSync();
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _exitSelectionMode();
+                if (!mounted) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      removeFromPersonal
+                          ? '$count item(ns) movido(s) para ${targetFamily.name}.'
+                          : '$count item(ns) copiado(s) para ${targetFamily.name}.',
+                    ),
+                  ),
+                );
+              } finally {
+                if (ctx.mounted) {
+                  setSheetState(() => isTransferring = false);
+                }
+              }
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Enviar ${_selectedItemIds.length} item(ns) para a Família',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    if (families.length > 1) ...[
+                      const SizedBox(height: 12),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final f in families) ...[
+                              ChoiceChip(
+                                label: Text(f.name),
+                                selected: f.id == targetFamily.id,
+                                onSelected: isTransferring
+                                    ? null
+                                    : (_) {
+                                        setSheetState(() {
+                                          selectedFamilyId = f.id;
+                                        });
+                                      },
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: FilledButton.icon(
+                        onPressed: isTransferring
+                            ? null
+                            : () => runTransfer(removeFromPersonal: true),
+                        icon: const Icon(Icons.drive_file_move_outline),
+                        label: const Text(
+                          'Tirar da minha e colocar na Família',
+                          softWrap: true,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: isTransferring
+                            ? null
+                            : () => runTransfer(removeFromPersonal: false),
+                        icon: const Icon(Icons.copy_all_outlined),
+                        label: const Text(
+                          'Criar cópia separada na Família',
+                          softWrap: true,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showTransferToPersonalSheet(BuildContext context) async {
+    bool isTransferring = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> runTransfer({required bool removeFromFamily}) async {
+              setSheetState(() => isTransferring = true);
+              try {
+                final count = _selectedItemIds.length;
+                await ref.read(pantryRepositoryProvider).transferItemsToPersonal(
+                      itemIds: _selectedItemIds.toList(),
+                      removeFromFamily: removeFromFamily,
+                    );
+                if (removeFromFamily) {
+                  ref.read(familySyncServiceProvider).scheduleDebouncedSync();
+                }
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _exitSelectionMode();
+                if (!mounted) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      removeFromFamily
+                          ? '$count item(ns) movido(s) para a sua Despensa.'
+                          : '$count item(ns) copiado(s) para a sua Despensa.',
+                    ),
+                  ),
+                );
+              } finally {
+                if (ctx.mounted) {
+                  setSheetState(() => isTransferring = false);
+                }
+              }
+            }
+
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Enviar ${_selectedItemIds.length} item(ns) para a minha Despensa',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: FilledButton.icon(
+                        onPressed: isTransferring
+                            ? null
+                            : () => runTransfer(removeFromFamily: true),
+                        icon: const Icon(Icons.drive_file_move_outline),
+                        label: const Text(
+                          'Tirar da Família e colocar na minha',
+                          softWrap: true,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: OutlinedButton.icon(
+                        onPressed: isTransferring
+                            ? null
+                            : () => runTransfer(removeFromFamily: false),
+                        icon: const Icon(Icons.copy_all_outlined),
+                        label: const Text(
+                          'Criar cópia na minha Despensa',
+                          softWrap: true,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   /// Title, how many products are kept, and a persistent, tappable status
   /// strip (seniors need time to read it, so it never disappears on its own).
-  Widget _buildHeader(BuildContext context, List<PantryItemWithProduct> allItems, DateTime now, AppLocalizations l10n) {
+  String _familyDisplayTitle(Pantry family) {
+    return family.name.toLowerCase().startsWith('despensa')
+        ? family.name
+        : 'Despensa ${family.name}';
+  }
+
+  void _showPantryPickerSheet(
+    BuildContext context,
+    List<Pantry> families,
+    String activePantry,
+    AppLocalizations l10n,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Trocar despensa',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(l10n.navPantry),
+                  trailing: activePantry == 'personal'
+                      ? const Icon(Icons.check, color: AppTheme.brandRed)
+                      : null,
+                  onTap: () {
+                    ref.read(activePantryProvider.notifier).setPantry('personal');
+                    Navigator.pop(ctx);
+                  },
+                ),
+                for (final f in families)
+                  ListTile(
+                    leading: const Icon(Icons.family_restroom),
+                    title: Text(_familyDisplayTitle(f)),
+                    trailing: activePantry == f.id
+                        ? const Icon(Icons.check, color: AppTheme.brandRed)
+                        : null,
+                    onTap: () {
+                      ref.read(activePantryProvider.notifier).setPantry(f.id);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: const Text('Gerenciar famílias e membros'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push(
+                      '/family/settings',
+                      extra: activePantry != 'personal' ? activePantry : null,
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.add_circle_outline, color: AppTheme.brandRed),
+                  title: const Text(
+                    'Nova família ou entrar com código',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.brandRed,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/family/setup');
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    List<PantryItemWithProduct> allItems,
+    List<PantryItemWithProduct> scopedItems,
+    List<Pantry> families,
+    String activePantry,
+    DateTime now,
+    AppLocalizations l10n,
+  ) {
+    final hasFamilies = families.isNotEmpty;
+    final summaryItems = hasFamilies ? scopedItems : allItems;
+    Pantry? selectedFamily;
+    if (activePantry != 'personal') {
+      for (final f in families) {
+        if (f.id == activePantry) {
+          selectedFamily = f;
+          break;
+        }
+      }
+    }
+    final isPersonal = selectedFamily == null;
+    final activeTitle = isPersonal ? l10n.navPantry : _familyDisplayTitle(selectedFamily);
+
     int expiredCount = 0;
     int urgentCount = 0;
     for (final it in allItems) {
@@ -351,37 +883,66 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.navPantry,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary,
-                          height: 1.2,
+                child: !hasFamilies
+                    ? Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.navPantry,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textPrimary,
+                            height: 1.2,
+                          ),
+                        ),
+                      )
+                    : Semantics(
+                        header: true,
+                        button: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _showPantryPickerSheet(
+                            context,
+                            families,
+                            activePantry,
+                            l10n,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    activeTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppTheme.textPrimary,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 24,
+                                  color: AppTheme.brandRed,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    if (allItems.isNotEmpty) const SizedBox(height: 2),
-                    if (allItems.isNotEmpty)
-                      Text(
-                        l10n.summaryTotal(allItems.length),
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w400,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
               ),
               IconButton(
                 icon: const Icon(Icons.settings_outlined, size: 28),
@@ -431,7 +992,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                                         i == 0 ? part : '• $part',
                                         style: TextStyle(
                                           fontFamily: AppTheme.fontFamily,
-                                          fontSize: 17,
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           height: 1.3,
                                           color: stripColor,
@@ -444,7 +1005,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                                   l10n.homeSeeAlerts,
                                   style: const TextStyle(
                                     fontFamily: AppTheme.fontFamily,
-                                    fontSize: 15,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w400,
                                     decoration: TextDecoration.underline,
                                     color: AppTheme.textPrimary,
@@ -475,7 +1036,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         textInputAction: TextInputAction.search,
         style: const TextStyle(
           fontFamily: AppTheme.fontFamily,
-          fontSize: 17,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
           color: AppTheme.textPrimary,
         ),
@@ -548,38 +1109,46 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final isCatFiltered = selectedCatFilter != 'all';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          PillChip(
-            label: isCatFiltered ? _getCategoryLabel(selectedCatFilter) : l10n.chipCategory,
-            icon: isCatFiltered ? ProductThumb.getCategoryIcon(selectedCatFilter) : Icons.tune_rounded,
-            isActive: isCatFiltered,
-            showDropdown: true,
-            onTap: () => _showCategorySheet(context, ref, selectedCatFilter, selectedLocFilter),
-            onClear: isCatFiltered
-                ? () {
-                    FeedbackService.selection();
-                    ref.read(pantryCategoryFilterProvider.notifier).setCategory('all');
-                  }
-                : null,
-            clearTooltip: l10n.chipClearCategory,
-          ),
-          PillChip(
-            label: ref.watch(pantrySortProvider) == 'name' ? l10n.sortChipName : l10n.sortChipExpiry,
-            icon: Icons.swap_vert_rounded,
-            showDropdown: true,
-            onTap: () => _showSortSheet(context),
-          ),
-          if (hasItems)
+      padding: const EdgeInsets.only(top: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
             PillChip(
-              label: l10n.chipSelect,
-              icon: Icons.check_circle_outline_rounded,
-              onTap: () => _enterSelectionMode(),
+              label: isCatFiltered ? _getCategoryLabel(selectedCatFilter) : l10n.chipCategory,
+              icon: isCatFiltered ? ProductThumb.getCategoryIcon(selectedCatFilter) : Icons.tune_rounded,
+              isActive: isCatFiltered,
+              showDropdown: true,
+              onTap: () => _showCategorySheet(context, ref, selectedCatFilter, selectedLocFilter),
+              onClear: isCatFiltered
+                  ? () {
+                      FeedbackService.selection();
+                      ref.read(pantryCategoryFilterProvider.notifier).setCategory('all');
+                    }
+                  : null,
+              clearTooltip: l10n.chipClearCategory,
             ),
-        ],
+            const SizedBox(width: 8),
+            PillChip(
+              label: ref.watch(pantrySortProvider) == 'name' ? l10n.sortChipName : l10n.sortChipExpiry,
+              icon: Icons.swap_vert_rounded,
+              showDropdown: true,
+              onTap: () => _showSortSheet(context),
+            ),
+            if (hasItems) ...[
+              const SizedBox(width: 8),
+              PillChip(
+                label: l10n.chipSelect,
+                icon: Icons.check_circle_outline_rounded,
+                isActive: _isSelectionMode,
+                onTap: () => _isSelectionMode ? _exitSelectionMode() : _enterSelectionMode(),
+                onClear: _isSelectionMode ? _exitSelectionMode : null,
+                clearTooltip: l10n.btnCancel,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -855,15 +1424,168 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     );
   }
 
+  void _goToPage(int page) {
+    FeedbackService.selection();
+    setState(() => _currentPage = page);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  List<int> _visiblePageNumbers(int current, int total) {
+    if (total <= 5) {
+      return [for (int i = 1; i <= total; i++) i];
+    }
+    final pages = <int>{1, total};
+    for (int p = current - 1; p <= current + 1; p++) {
+      if (p >= 1 && p <= total) pages.add(p);
+    }
+    final sorted = pages.toList()..sort();
+    final result = <int>[];
+    for (int i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+        result.add(-1);
+      }
+      result.add(sorted[i]);
+    }
+    return result;
+  }
+
+  Widget _buildPaginationBar(int currentPage, int totalPages, int totalItems) {
+    final pages = _visiblePageNumbers(currentPage, totalPages);
+
+    Widget navButton({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback? onPressed,
+    }) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          backgroundColor: Colors.white,
+          disabledBackgroundColor: Colors.grey.shade100,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: onPressed == null ? Colors.grey.shade200 : AppTheme.borderHairline,
+            ),
+          ),
+        ),
+        icon: Icon(
+          icon,
+          size: 22,
+          color: onPressed == null ? AppTheme.textMuted : AppTheme.textPrimary,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  navButton(
+                    icon: Icons.chevron_left_rounded,
+                    tooltip: 'Página anterior',
+                    onPressed: currentPage > 1 ? () => _goToPage(currentPage - 1) : null,
+                  ),
+                  const SizedBox(width: 6),
+                  for (final p in pages)
+                    if (p == -1)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '…',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Material(
+                            color: p == currentPage ? AppTheme.brandRed : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: p == currentPage ? null : () => _goToPage(p),
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: p == currentPage ? AppTheme.brandRed : AppTheme.borderHairline,
+                                  ),
+                                ),
+                                child: Text(
+                                  '$p',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: p == currentPage ? Colors.white : AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  const SizedBox(width: 6),
+                  navButton(
+                    icon: Icons.chevron_right_rounded,
+                    tooltip: 'Próxima página',
+                    onPressed: currentPage < totalPages ? () => _goToPage(currentPage + 1) : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Página $currentPage de $totalPages • $totalItems itens',
+            style: const TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 13,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProductSliverGrid(List<GroupedPantryItem> groups, DateTime now, AppLocalizations l10n) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, AppTheme.maxTextScale);
+    final mainAxisExtent = (276 + (textScale - 1.0) * 64).ceilToDouble();
+
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 240,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.75,
+          mainAxisExtent: mainAxisExtent,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) => _buildGridCard(groups[index], now, l10n),
@@ -1298,9 +2020,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Photo area - fills top portion with subtle category tint
-                  Expanded(
-                    flex: 5,
+                  // Photo area - fixed height so text scaling never squishes or overflows
+                  SizedBox(
+                    height: 128,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -1315,8 +2037,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                         // Batch count badge for grouped items
                         if (group.isGroup)
                           Positioned(
-                            top: 12,
-                            right: 12,
+                            top: 10,
+                            right: 10,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
@@ -1328,7 +2050,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                                 l10n.batchDatesCount(group.batchCount),
                                 style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                   letterSpacing: 0.2,
@@ -1341,43 +2063,45 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   ),
                   // Info area
                   Expanded(
-                    flex: 7,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           // Product name
                           Text(
                             group.product.name,
                             style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              fontSize: 18,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800,
                               color: AppTheme.textPrimary,
-                              height: 1.15,
+                              height: 1.2,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 4),
                           // Quantity
                           Text(
                             _formatGroupQuantity(group, l10n),
                             style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
-                              fontSize: 15,
+                              fontSize: 14,
                               fontWeight: FontWeight.w400,
                               color: AppTheme.textSecondary,
-                              height: 1.15,
+                              height: 1.2,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 8),
+                          const Spacer(),
                           // Status badge
-                          StatusBadge(urgency: urgency, label: statusLabel),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: StatusBadge(urgency: urgency, label: statusLabel),
+                          ),
                         ],
                       ),
                     ),
@@ -1663,7 +2387,7 @@ class _BatchRemovalBottomSheetState extends State<_BatchRemovalBottomSheet> {
                         widget.group.product.name,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.w400,
                           color: AppTheme.textSecondary,
                         ),

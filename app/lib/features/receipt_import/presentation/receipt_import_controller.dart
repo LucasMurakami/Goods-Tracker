@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
+import 'package:dispensa_livre/features/family/data/family_sync_service.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/receipt_import/data/receipt_fetcher.dart';
@@ -165,7 +166,8 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
     final chosen = state.included;
     if (chosen.isEmpty) return const [];
     final repo = ref.read(pantryRepositoryProvider);
-    return repo.addReceiptItems([
+    final pantryId = ref.read(activePantryProvider);
+    final ids = await repo.addReceiptItems([
       for (final i in chosen)
         NewPantryEntry(
           name: i.name,
@@ -179,7 +181,11 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
           expirationDate: i.expirationDate,
           location: i.location,
         ),
-    ]);
+    ], pantryId: pantryId);
+    if (pantryId != 'personal') {
+      ref.read(familySyncServiceProvider).scheduleDebouncedSync();
+    }
+    return ids;
   }
 
   void reset() {

@@ -119,7 +119,7 @@ void main() {
     // Verify rich overlay appeared
     expect(find.text('Código: 7891000100103'), findsOneWidget);
     expect(find.text('Processando produto...'), findsOneWidget);
-    expect(find.text('Consultando histórico da sua dispensa...'), findsOneWidget);
+    expect(find.text('Consultando histórico da sua despensa...'), findsOneWidget);
 
     // Advance 700ms to trigger online search phase
     await tester.pump(const Duration(milliseconds: 700));
@@ -242,7 +242,7 @@ void main() {
                   selectedIndex: navigationShell.currentIndex,
                   onDestinationSelected: (index) => navigationShell.goBranch(index),
                   destinations: const [
-                    NavigationDestination(icon: Icon(Icons.home), label: 'Dispensa'),
+                    NavigationDestination(icon: Icon(Icons.home), label: 'Despensa'),
                     NavigationDestination(icon: Icon(Icons.add), label: 'Adicionar'),
                   ],
                 ),
@@ -300,7 +300,7 @@ void main() {
     expect(activeScanner.isActive, isTrue);
 
     // Switch back to Pantry tab
-    await tester.tap(find.text('Dispensa'));
+    await tester.tap(find.text('Despensa'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

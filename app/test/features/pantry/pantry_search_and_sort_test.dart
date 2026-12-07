@@ -52,6 +52,9 @@ void main() {
       item: PantryItem(
         id: 1,
         productId: 1,
+        pantryId: 'personal',
+        syncId: 'test-item-1',
+        updatedAt: DateTime(2026),
         quantity: 1,
         location: 'pantry',
         status: 'active',
@@ -60,6 +63,9 @@ void main() {
       ),
       product: Product(
         id: 1,
+        pantryId: 'personal',
+        syncId: 'test-product-1',
+        updatedAt: DateTime(2026),
         name: name,
         brand: brand,
         categoryKey: category,

@@ -97,13 +97,13 @@ abstract class AppLocalizations {
   /// Título principal do aplicativo
   ///
   /// In pt, this message translates to:
-  /// **'Dispensa Livre'**
+  /// **'Despensa Livre'**
   String get appTitle;
 
   /// No description provided for @navPantry.
   ///
   /// In pt, this message translates to:
-  /// **'Minha Dispensa'**
+  /// **'Minha Despensa'**
   String get navPantry;
 
   /// No description provided for @navAdd.
@@ -127,7 +127,7 @@ abstract class AppLocalizations {
   /// No description provided for @pantryEmptyTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Sua dispensa está vazia'**
+  /// **'Sua despensa está vazia'**
   String get pantryEmptyTitle;
 
   /// No description provided for @pantryEmptySubtitle.
@@ -301,7 +301,7 @@ abstract class AppLocalizations {
   /// No description provided for @btnViewPantry.
   ///
   /// In pt, this message translates to:
-  /// **'Ver minha dispensa'**
+  /// **'Ver minha despensa'**
   String get btnViewPantry;
 
   /// No description provided for @actionUsedOne.
@@ -511,7 +511,7 @@ abstract class AppLocalizations {
   /// No description provided for @savedSuccess.
   ///
   /// In pt, this message translates to:
-  /// **'Pronto! Guardamos {productName} na sua dispensa.'**
+  /// **'Pronto! Guardamos {productName} na sua despensa.'**
   String savedSuccess(Object productName);
 
   /// No description provided for @itemRemovedUsed.
@@ -541,7 +541,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsViewModeTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Visualização da dispensa'**
+  /// **'Visualização da despensa'**
   String get settingsViewModeTitle;
 
   /// No description provided for @settingsViewModeSubtitle.
@@ -577,7 +577,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAbout.
   ///
   /// In pt, this message translates to:
-  /// **'Sobre o Dispensa Livre'**
+  /// **'Sobre o Despensa Livre'**
   String get settingsAbout;
 
   /// No description provided for @settingsAboutDescription.
@@ -697,7 +697,7 @@ abstract class AppLocalizations {
   /// No description provided for @actionRemove.
   ///
   /// In pt, this message translates to:
-  /// **'Remover da dispensa'**
+  /// **'Remover da despensa'**
   String get actionRemove;
 
   /// No description provided for @confirmRemoveTitle.
@@ -709,13 +709,13 @@ abstract class AppLocalizations {
   /// No description provided for @confirmRemoveMessage.
   ///
   /// In pt, this message translates to:
-  /// **'O produto será removido da sua dispensa ativa, mas continuará salvo no histórico.'**
+  /// **'O produto será removido da sua despensa ativa, mas continuará salvo no histórico.'**
   String get confirmRemoveMessage;
 
   /// No description provided for @itemRemovedSuccess.
   ///
   /// In pt, this message translates to:
-  /// **'Produto removido da dispensa'**
+  /// **'Produto removido da despensa'**
   String get itemRemovedSuccess;
 
   /// No description provided for @scannerLoadingTitle.
@@ -787,7 +787,7 @@ abstract class AppLocalizations {
   /// No description provided for @scannerSearchingLocal.
   ///
   /// In pt, this message translates to:
-  /// **'Consultando histórico da sua dispensa...'**
+  /// **'Consultando histórico da sua despensa...'**
   String get scannerSearchingLocal;
 
   /// No description provided for @scannerSearchingOnline.
@@ -859,13 +859,13 @@ abstract class AppLocalizations {
   /// No description provided for @bulkConfirmRemoveMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Os produtos selecionados serão removidos da sua dispensa ativa. Você poderá desfazer caso tenha removido por engano.'**
+  /// **'Os produtos selecionados serão removidos da sua despensa ativa. Você poderá desfazer caso tenha removido por engano.'**
   String get bulkConfirmRemoveMessage;
 
   /// No description provided for @bulkRemoveSuccess.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 produto removido da dispensa} other{{count} produtos removidos da dispensa}}'**
+  /// **'{count, plural, =1{1 produto removido da despensa} other{{count} produtos removidos da despensa}}'**
   String bulkRemoveSuccess(num count);
 
   /// No description provided for @batchRemoveAction.
@@ -883,19 +883,19 @@ abstract class AppLocalizations {
   /// No description provided for @batchConfirmRemoveTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Remover lote da dispensa?'**
+  /// **'Remover lote da despensa?'**
   String get batchConfirmRemoveTitle;
 
   /// No description provided for @batchConfirmRemoveMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Tem certeza de que deseja remover este lote da dispensa?'**
+  /// **'Tem certeza de que deseja remover este lote da despensa?'**
   String get batchConfirmRemoveMessage;
 
   /// No description provided for @batchRemovedSuccess.
   ///
   /// In pt, this message translates to:
-  /// **'Lote removido da dispensa'**
+  /// **'Lote removido da despensa'**
   String get batchRemovedSuccess;
 
   /// No description provided for @batchRemovalSheetTitle.
@@ -907,7 +907,7 @@ abstract class AppLocalizations {
   /// No description provided for @batchRemovalSheetSubtitle.
   ///
   /// In pt, this message translates to:
-  /// **'Marque as compras que saem da dispensa:'**
+  /// **'Marque as compras que saem da despensa:'**
   String get batchRemovalSheetSubtitle;
 
   /// No description provided for @batchRemoveSelected.
@@ -925,7 +925,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmDiscardMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Ele sai da sua dispensa e fica anotado como desperdício. Você pode desfazer logo depois.'**
+  /// **'Ele sai da sua despensa e fica anotado como desperdício. Você pode desfazer logo depois.'**
   String get confirmDiscardMessage;
 
   /// No description provided for @btnDiscard.
@@ -1141,7 +1141,7 @@ abstract class AppLocalizations {
   /// No description provided for @batchRemoveOneMessage.
   ///
   /// In pt, this message translates to:
-  /// **'{product}: {quantity}. Ela sai da sua dispensa, mas você pode desfazer logo depois.'**
+  /// **'{product}: {quantity}. Ela sai da sua despensa, mas você pode desfazer logo depois.'**
   String batchRemoveOneMessage(String product, String quantity);
 
   /// No description provided for @batchRemoveManyTitle.
@@ -1153,7 +1153,7 @@ abstract class AppLocalizations {
   /// No description provided for @batchRemoveManyMessage.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 compra de \"{product}\" sai da sua dispensa.} other{{count} compras de \"{product}\" saem da sua dispensa.}} Você pode desfazer logo depois.'**
+  /// **'{count, plural, =1{1 compra de \"{product}\" sai da sua despensa.} other{{count} compras de \"{product}\" saem da sua despensa.}} Você pode desfazer logo depois.'**
   String batchRemoveManyMessage(int count, String product);
 
   /// No description provided for @batchRemovedMany.
@@ -1177,7 +1177,7 @@ abstract class AppLocalizations {
   /// No description provided for @bulkHintRemove.
   ///
   /// In pt, this message translates to:
-  /// **'Remover da dispensa'**
+  /// **'Remover da despensa'**
   String get bulkHintRemove;
 
   /// No description provided for @bulkConfirmYesOne.
@@ -1207,7 +1207,7 @@ abstract class AppLocalizations {
   /// No description provided for @loadError.
   ///
   /// In pt, this message translates to:
-  /// **'Não foi possível carregar a dispensa. Feche e abra o app de novo.'**
+  /// **'Não foi possível carregar a despensa. Feche e abra o app de novo.'**
   String get loadError;
 
   /// No description provided for @detailTitle.
@@ -1219,7 +1219,7 @@ abstract class AppLocalizations {
   /// No description provided for @detailNotFound.
   ///
   /// In pt, this message translates to:
-  /// **'Este produto não está mais na sua dispensa.'**
+  /// **'Este produto não está mais na sua despensa.'**
   String get detailNotFound;
 
   /// No description provided for @detailChangePhoto.
@@ -1315,7 +1315,7 @@ abstract class AppLocalizations {
   /// No description provided for @finishedDone.
   ///
   /// In pt, this message translates to:
-  /// **'{product} acabou e saiu da dispensa.'**
+  /// **'{product} acabou e saiu da despensa.'**
   String finishedDone(String product);
 
   /// No description provided for @discardedDone.
@@ -1543,7 +1543,7 @@ abstract class AppLocalizations {
   /// No description provided for @doneMessage.
   ///
   /// In pt, this message translates to:
-  /// **'{product} foi guardado na sua dispensa.'**
+  /// **'{product} foi guardado na sua despensa.'**
   String doneMessage(String product);
 
   /// No description provided for @doneAddAnother.
@@ -1645,7 +1645,7 @@ abstract class AppLocalizations {
   /// No description provided for @navPantryShort.
   ///
   /// In pt, this message translates to:
-  /// **'Dispensa'**
+  /// **'Despensa'**
   String get navPantryShort;
 
   /// No description provided for @productPhotoOptional.
@@ -1777,7 +1777,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPermissionMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Para que o Dispensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.'**
+  /// **'Para que o Despensa Livre possa avisar você quando um produto estiver perto de vencer, precisamos da sua permissão para enviar avisos.'**
   String get settingsPermissionMessage;
 
   /// No description provided for @settingsPermissionLater.
@@ -1861,7 +1861,7 @@ abstract class AppLocalizations {
   /// Gentle check-in notification sent after the last precomputed daily reminder
   ///
   /// In pt, this message translates to:
-  /// **'Abra o Dispensa Livre para conferir a validade dos seus produtos.'**
+  /// **'Abra o Despensa Livre para conferir a validade dos seus produtos.'**
   String get reminderCheckInBody;
 
   /// No description provided for @receiptEntryTitle.
@@ -1987,7 +1987,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptSaveShort.
   ///
   /// In pt, this message translates to:
-  /// **'Guardar na dispensa'**
+  /// **'Guardar na despensa'**
   String get receiptSaveShort;
 
   /// No description provided for @receiptNoExpiry.
@@ -2017,7 +2017,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptSaved.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{Pronto! 1 produto guardado na dispensa.} other{Pronto! {count} produtos guardados na dispensa.}}'**
+  /// **'{count, plural, =1{Pronto! 1 produto guardado na despensa.} other{Pronto! {count} produtos guardados na despensa.}}'**
   String receiptSaved(int count);
 
   /// No description provided for @receiptSaveError.
@@ -2065,7 +2065,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptLeaveMessage.
   ///
   /// In pt, this message translates to:
-  /// **'Os produtos desta nota ainda não foram guardados na dispensa.'**
+  /// **'Os produtos desta nota ainda não foram guardados na despensa.'**
   String get receiptLeaveMessage;
 
   /// No description provided for @receiptLeaveConfirm.

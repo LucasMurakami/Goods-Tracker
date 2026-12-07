@@ -58,7 +58,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
+    final container = ProviderContainer(
+      overrides: [
+        pantryRepositoryProvider.overrideWithValue(repo),
+        familyPantriesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      ],
+    );
     addTearDown(container.dispose);
     container.read(addProductControllerProvider.notifier).setName('Item Teste');
 
@@ -150,7 +155,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
+    final container = ProviderContainer(
+      overrides: [
+        pantryRepositoryProvider.overrideWithValue(repo),
+        familyPantriesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      ],
+    );
     addTearDown(container.dispose);
 
     // Setup draft with pre-existing '250 ml'
@@ -174,7 +184,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer(overrides: [pantryRepositoryProvider.overrideWithValue(repo)]);
+    final container = ProviderContainer(
+      overrides: [
+        pantryRepositoryProvider.overrideWithValue(repo),
+        familyPantriesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      ],
+    );
     addTearDown(container.dispose);
 
     container.read(addProductControllerProvider.notifier).setName('Shampoo Anticaspa');

@@ -59,9 +59,9 @@ void main() {
   }
 
   Future<void> removeFirstBatchFromSheet(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Remover da dispensa').first);
+    await tester.tap(find.byTooltip('Remover da despensa').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Remover da dispensa'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Remover da despensa'));
     // Let the drift stream emit and the UI rebuild.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

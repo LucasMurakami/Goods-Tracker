@@ -5,10 +5,12 @@ import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 class DigestItem {
   final String name;
   final DateTime? expirationDate;
+  final String? pantryLabel;
 
   const DigestItem({
     required this.name,
     this.expirationDate,
+    this.pantryLabel,
   });
 }
 

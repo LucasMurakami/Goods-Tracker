@@ -30,7 +30,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Minha Dispensa'), findsWidgets);
+    expect(find.text('Minha Despensa'), findsWidgets);
     expect(find.text('Adicionar'), findsOneWidget);
     expect(find.text('Avisos'), findsOneWidget);
 

@@ -41,14 +41,14 @@ class LocationTile extends StatelessWidget {
                 children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    width: 60,
-                    height: 60,
+                    width: 50,
+                    height: 50,
                     decoration: BoxDecoration(
                       color: isSelected ? AppTheme.brandRedSoft : AppTheme.surfaceCardTinted,
                       shape: BoxShape.circle,
                       border: Border.all(color: isSelected ? AppTheme.brandRed : Colors.transparent, width: 2.5),
                     ),
-                    child: Icon(icon, size: 28, color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary),
+                    child: Icon(icon, size: 23, color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary),
                   ),
                   Positioned(
                     top: -4,
@@ -66,7 +66,7 @@ class LocationTile extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: AppTheme.fontFamily,
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
@@ -91,7 +91,7 @@ class LocationTile extends StatelessWidget {
                       maxLines: 1,
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
-                        fontSize: 14,
+                        fontSize: 12,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
                         color: isSelected ? AppTheme.brandRed : AppTheme.textPrimary,
                       ),
@@ -138,23 +138,21 @@ class PillChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(24),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: EdgeInsets.only(left: 14, right: onClear != null ? 4 : 16),
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: EdgeInsets.only(left: 12, right: onClear != null ? 4 : 12),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: 6)],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
+              if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 6)],
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
                 ),
               ),
               if (showDropdown && onClear == null) ...[

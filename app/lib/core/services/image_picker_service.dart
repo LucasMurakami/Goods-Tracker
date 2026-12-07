@@ -79,9 +79,9 @@ class ImagePickerService {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 85,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 70,
       );
       if (picked == null) return null;
 

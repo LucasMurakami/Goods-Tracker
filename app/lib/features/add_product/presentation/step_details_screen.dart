@@ -8,6 +8,7 @@ import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/widgets/big_button.dart';
 import 'package:dispensa_livre/core/widgets/step_scaffold.dart';
 import 'package:dispensa_livre/features/add_product/presentation/add_product_controller.dart';
+import 'package:dispensa_livre/features/family/data/family_sync_service.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 
 enum PackagingUnit {
@@ -78,9 +79,12 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
   PackagingUnit _selectedUnit = PackagingUnit.none;
   String? _selectedPreset;
 
+  String? _targetPantryId;
+
   @override
   void initState() {
     super.initState();
+    _targetPantryId = ref.read(activePantryProvider);
     final draft = ref.read(addProductControllerProvider);
     _quantity = draft.quantity;
     _location = draft.location;
@@ -202,8 +206,10 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
 
     final draft = ref.read(addProductControllerProvider);
     final repo = ref.read(pantryRepositoryProvider);
+    final String pantryId = (_targetPantryId ?? ref.read(activePantryProvider)) as String;
 
     await repo.addProductAndItem(
+      pantryId: pantryId,
       name: draft.name,
       barcode: draft.barcode,
       brand: draft.brand,
@@ -216,6 +222,9 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
       expirationDate: draft.expirationDate,
       location: draft.location,
     );
+    if (pantryId != 'personal') {
+      ref.read(familySyncServiceProvider).scheduleDebouncedSync();
+    }
 
     await FeedbackService.success();
 
@@ -248,6 +257,8 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final families = ref.watch(familyPantriesStreamProvider).asData?.value ?? const [];
+    final selectedPantryId = _targetPantryId ?? ref.read(activePantryProvider);
 
     return StepScaffold(
       title: l10n.stepDetailsTitle,
@@ -285,6 +296,33 @@ class _StepDetailsScreenState extends ConsumerState<StepDetailsScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (families.isNotEmpty) ...[
+            FormSection(
+              title: 'Guardar em',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SelectTile(
+                    label: l10n.navPantry,
+                    icon: Icons.person_outline,
+                    minHeight: 48,
+                    selected: selectedPantryId == 'personal',
+                    onTap: () => setState(() => _targetPantryId = 'personal'),
+                  ),
+                  for (final f in families)
+                    SelectTile(
+                      label: f.name,
+                      icon: Icons.family_restroom,
+                      minHeight: 48,
+                      selected: selectedPantryId == f.id,
+                      onTap: () => setState(() => _targetPantryId = f.id),
+                    ),
+                ],
+              ),
+            ),
+            formSectionGap,
+          ],
           FormSection(
             title: l10n.quantityLabel,
             helper: 'Quantas unidades você comprou',

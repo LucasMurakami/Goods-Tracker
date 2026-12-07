@@ -48,7 +48,8 @@ class AlertsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final now = ref.watch(clockProvider).now();
-    final itemsAsync = ref.watch(allActivePantryItemsStreamProvider);
+    final enabledPantries = ref.watch(effectiveAlertPantriesProvider);
+    final itemsAsync = ref.watch(alertEligiblePantryItemsProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.surfaceCard,
@@ -111,6 +112,47 @@ class AlertsScreen extends ConsumerWidget {
           urgent.sort(byDate);
           attention.sort(byDate);
 
+          if (enabledPantries.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.notifications_off_outlined, size: 56, color: AppTheme.textMuted),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Avisos desativados',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.carbonBlack,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Você desativou os avisos para todas as despensas.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 16,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/settings'),
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('Abrir configurações'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           if (expired.isEmpty && urgent.isEmpty && attention.isEmpty) {
             return _EmptyAlerts(l10n: l10n);
           }
@@ -128,7 +170,7 @@ class AlertsScreen extends ConsumerWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
+                padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 32),
                 children: [
                   _Summary(expired: expired.length, urgent: urgent.length, attention: attention.length, l10n: l10n),
                   if (expired.isNotEmpty) ...group(l10n.alertsGroupExpired, ExpiryUrgency.expired, expired),
@@ -303,15 +345,16 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _AlertTile extends StatelessWidget {
+class _AlertTile extends ConsumerWidget {
   final PantryItemWithProduct entry;
   final DateTime now;
 
   const _AlertTile({required this.entry, required this.now});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final family = ref.watch(familyPantryStreamProvider).value;
     final item = entry.item;
     final expiry = item.expirationDate;
     final urgency = ExpiryStatus.calculateUrgency(
@@ -353,6 +396,41 @@ class _AlertTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (family != null) ...[
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: item.pantryId == 'personal'
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                              : Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          item.pantryId == 'personal'
+                              ? 'Pessoal'
+                              : (ref.watch(familyPantriesStreamProvider).asData?.value ?? const [])
+                                      .where((f) => f.id == item.pantryId)
+                                      .map((f) => f.name)
+                                      .firstOrNull ??
+                                  'Família',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: item.pantryId == 'personal'
+                                ? AppTheme.textSecondary
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
