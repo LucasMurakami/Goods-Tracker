@@ -1851,14 +1851,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         : '${DateFormat('dd/MM/yyyy').format(expiry)} • ${ExpiryText.status(l10n, now, expiry)}';
     final colors = ExpiryColors.of(urgency);
     final isBatchSelected = _selectedItemIds.contains(batch.item.id);
-    final fullness = batch.item.fullnessPercent;
 
     final details = [
       l10n.unitCount(batch.item.quantity),
       _getLocationLabel(batch.item.location, l10n),
       if (batch.item.priceCents != null)
         NumberFormat.simpleCurrency(locale: 'pt_BR').format(batch.item.priceCents! / 100),
-      if (fullness < 100) '$fullness%',
     ].join(' • ');
 
     return Container(

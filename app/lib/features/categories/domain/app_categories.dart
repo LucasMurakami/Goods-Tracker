@@ -99,13 +99,13 @@ class AppCategories {
     ),
     CategoryDefinition(
       key: 'grains',
-      label: 'Grãos e massas',
+      label: 'Grãos, massas e açúcares',
       icon: Icons.grain_outlined,
       color: Color(0xFF6D4C41), // Colors.brown.shade600
       attentionDays: 30,
       urgentDays: 7,
       sortOrder: 7,
-      keywords: 'graos e massas arroz feijao macarrao espaguete penne parafuso lasanha aveia trigo milho farinha fuba lentilha grao de bico acucar cereal granola',
+      keywords: 'graos e massas arroz feijao macarrao espaguete penne parafuso lasanha aveia trigo milho farinha fuba lentilha grao de bico acucar acucares adocante cristal refinado mascavo demerara cereal granola',
     ),
     CategoryDefinition(
       key: 'canned',

@@ -117,7 +117,7 @@ class _StepExpiryScreenState extends ConsumerState<StepExpiryScreen> {
               value: _selectedDate ?? today,
               isPlaceholder: _selectedDate == null || _noExpiry,
               firstYear: today.year - 1,
-              lastYear: today.year + 10,
+              lastYear: today.year + 25,
               today: today,
               onChanged: _choose,
             ),

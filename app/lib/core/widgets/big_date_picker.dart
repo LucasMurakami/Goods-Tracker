@@ -34,7 +34,7 @@ class BigDatePicker extends StatelessWidget {
     DateTime? today,
   }) : today = today ?? DateTime.now(),
        firstYear = firstYear ?? DateTime.now().year - 2,
-       lastYear = lastYear ?? DateTime.now().year + 10;
+       lastYear = lastYear ?? DateTime.now().year + 25;
 
   static int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
@@ -65,15 +65,96 @@ class BigDatePicker extends StatelessWidget {
     onChanged(_build(year, value.month, value.day));
   }
 
+  int get _baseMaxYear => today.year + 4 > lastYear ? lastYear : today.year + 4;
+
+  bool get _hasMoreYears => lastYear > _baseMaxYear;
+
   List<int> get _years {
     final from = today.year < firstYear ? firstYear : today.year;
-    final to = today.year + 4 > lastYear ? lastYear : today.year + 4;
+    final to = _baseMaxYear;
     final years = [for (var y = from; y <= to; y++) y];
     if (!years.contains(value.year) && value.year >= firstYear && value.year <= lastYear) {
       years.add(value.year);
       years.sort();
     }
     return years;
+  }
+
+  Future<void> _showMoreYearsSheet(BuildContext context) async {
+    final startYear = _baseMaxYear + 1;
+    final extraYears = [for (var y = startYear; y <= lastYear; y++) y];
+    if (extraYears.isEmpty) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Escolher ano',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Anos a partir de $startYear',
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 15,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                  ),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    itemCount: extraYears.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      mainAxisExtent: 56,
+                    ),
+                    itemBuilder: (_, index) {
+                      final y = extraYears[index];
+                      return _Cell(
+                        label: '$y',
+                        semanticLabel: '$y',
+                        selected: !isPlaceholder && value.year == y,
+                        enabled: true,
+                        onTap: () {
+                          _pickYear(y);
+                          Navigator.pop(ctx);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -128,6 +209,15 @@ class BigDatePicker extends StatelessWidget {
                 selected: chosen && value.year == y,
                 enabled: enabled,
                 onTap: () => _pickYear(y),
+              ),
+            if (_hasMoreYears)
+              _Cell(
+                label: '+',
+                icon: Icons.add_rounded,
+                semanticLabel: 'Escolher outro ano',
+                selected: false,
+                enabled: enabled,
+                onTap: () => _showMoreYearsSheet(context),
               ),
           ],
         ),

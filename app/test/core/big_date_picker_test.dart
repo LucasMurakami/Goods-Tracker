@@ -96,6 +96,48 @@ void main() {
     }
   });
 
+  testWidgets('+ button opens scrollable year sheet starting after base years', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var value = _today;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => BigDatePicker(
+              value: value,
+              firstYear: 2025,
+              lastYear: 2040,
+              today: _today,
+              onChanged: (d) => setState(() => value = d),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final addYearBtn = find.bySemanticsLabel('Escolher outro ano');
+    expect(addYearBtn, findsOneWidget);
+    await tester.tap(addYearBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anos a partir de 2031'), findsOneWidget);
+    await tester.tap(find.text('2035'));
+    await tester.pumpAndSettle();
+
+    expect(value.year, 2035);
+    expect(find.text('2035'), findsOneWidget);
+  });
+
   group('ExpiryShortcuts', () {
     Future<(DateTime?, bool)> pumpShortcuts(WidgetTester tester, Future<void> Function() act) async {
       DateTime? date;
