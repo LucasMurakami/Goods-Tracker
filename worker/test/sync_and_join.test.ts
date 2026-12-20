@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { trackDailyRequest } from '../src/alerts.ts';
 import { runDailyBackup } from '../src/backup.ts';
 import { handleRequest } from '../src/index.ts';
+import { resetRateLimitsForTest } from '../src/rate_limit.ts';
 import type {
   D1Database,
   D1ExecResult,
@@ -172,6 +173,7 @@ class SqliteD1PreparedStatement implements D1PreparedStatement {
 }
 
 function createTestEnv(): { env: Env; adapter: SqliteD1Adapter; r2: MemoryR2Bucket } {
+  resetRateLimitsForTest();
   const adapter = new SqliteD1Adapter();
   const r2 = new MemoryR2Bucket();
   adapter.db.exec(fs.readFileSync(MIGRATION_PATH, 'utf8'));
@@ -805,7 +807,7 @@ test('quota guard: blocks uploads at 85% of R2 free tier (507)', async () => {
         'Content-Type': 'image/jpeg',
         Authorization: `Bearer ${token}`,
       },
-      body: new Uint8Array([1, 2, 3]),
+      body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
     }),
     env,
   );
@@ -857,4 +859,76 @@ test('daily quota: tracks usage and triggers milestone alerts (10%, 25%, ...)', 
     .get() as { worker_requests: number; last_alert_pct: number };
   assert.equal(rowAfter10.worker_requests, 10000);
   assert.equal(rowAfter10.last_alert_pct, 10);
+});
+
+test('security: rejects fake image magic bytes and path traversal ids', async () => {
+  const { env } = createTestEnv();
+  const createRes = await apiJson(env, 'POST', '/v1/families', {
+    familyName: 'Familia Seg',
+    displayName: 'Carlos',
+  });
+  const familyId = createRes.data.familyId as string;
+  const token = createRes.data.sessionToken as string;
+
+  const fakeJpgRes = await handleRequest(
+    new Request(`https://worker.test/v1/families/${familyId}/photos/prod-fake-1`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'image/jpeg',
+        Authorization: `Bearer ${token}`,
+      },
+      body: new TextEncoder().encode('<script>alert(1)</script>'),
+    }),
+    env,
+  );
+  assert.equal(fakeJpgRes.status, 400);
+  const fakeBody = (await fakeJpgRes.json()) as { error: string };
+  assert.equal(fakeBody.error, 'invalid_image_data');
+
+  const traversalRes = await handleRequest(
+    new Request(`https://worker.test/v1/families/${familyId}/photos/..%2Fsecret`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'image/jpeg',
+        Authorization: `Bearer ${token}`,
+      },
+      body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+    }),
+    env,
+  );
+  assert.equal(traversalRes.status, 400);
+  const travBody = (await traversalRes.json()) as { error: string };
+  assert.equal(travBody.error, 'invalid_id');
+});
+
+test('security: rate limits POST /v1/families after 5 requests per IP', async () => {
+  const { env } = createTestEnv();
+  for (let i = 0; i < 5; i++) {
+    const res = await handleRequest(
+      new Request('https://worker.test/v1/families', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.42',
+        },
+        body: JSON.stringify({ familyName: `Fam ${i}`, displayName: 'Ana' }),
+      }),
+      env,
+    );
+    assert.equal(res.status, 201);
+  }
+
+  const blocked = await handleRequest(
+    new Request('https://worker.test/v1/families', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '203.0.113.42',
+      },
+      body: JSON.stringify({ familyName: 'Fam 6', displayName: 'Ana' }),
+    }),
+    env,
+  );
+  assert.equal(blocked.status, 429);
+  assert.ok(blocked.headers.get('Retry-After'));
 });

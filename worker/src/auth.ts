@@ -1,7 +1,6 @@
 import { type AuthContext, type Env, errorResponse } from './types.ts';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const DEFAULT_DEV_SECRET = 'dispensa-livre-dev-secret-change-in-prod';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -13,7 +12,7 @@ export function getSessionSecret(env: Env): string {
   if (env.AUTH_SECRET && env.AUTH_SECRET.length > 0) {
     return env.AUTH_SECRET;
   }
-  return DEFAULT_DEV_SECRET;
+  throw new Error('SESSION_SECRET or AUTH_SECRET must be configured');
 }
 
 export async function sha256Hex(input: string): Promise<string> {
@@ -144,10 +143,7 @@ export async function authenticateFamilyMember(
   }
 
   const primarySecret = getSessionSecret(env);
-  let payload = await verifySessionToken(token, primarySecret);
-  if (!payload && primarySecret !== DEFAULT_DEV_SECRET) {
-    payload = await verifySessionToken(token, DEFAULT_DEV_SECRET);
-  }
+  const payload = await verifySessionToken(token, primarySecret);
   if (!payload) {
     return { ok: false, response: errorResponse('unauthorized', 'Invalid session token', 401) };
   }

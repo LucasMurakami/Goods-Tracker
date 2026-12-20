@@ -602,6 +602,35 @@ class PantryRepository {
     }
   }
 
+  Future<void> updateProductName(int productId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await db.transaction(() async {
+      final prod = await (db.select(db.products)..where((tbl) => tbl.id.equals(productId))).getSingle();
+      final now = clock.now();
+      final nowMs = now.millisecondsSinceEpoch;
+      final fieldTs = _mergeFieldTs(prod.fieldTsJson, ['name'], nowMs);
+      await (db.update(db.products)..where((tbl) => tbl.id.equals(productId))).write(
+        ProductsCompanion(
+          name: Value(trimmed),
+          updatedAt: Value(now),
+          fieldTsJson: Value(fieldTs),
+        ),
+      );
+      if (prod.pantryId != 'personal') {
+        final updatedProd = await (db.select(db.products)..where((t) => t.id.equals(productId))).getSingle();
+        await _enqueueOutbox(
+          pantryId: prod.pantryId,
+          entityType: 'product',
+          entitySyncId: prod.syncId,
+          op: 'upsert',
+          payload: _productToPayload(updatedProd),
+          clientTs: nowMs,
+        );
+      }
+    });
+  }
+
   /// The category belongs to the product, so every batch of it moves to the
   /// new category (and later receipts reuse it, see [knownCategoriesByName]).
   Future<void> updateProductCategory(int productId, String categoryKey) async {

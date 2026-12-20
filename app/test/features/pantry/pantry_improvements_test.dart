@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dispensa_livre/core/db/database.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
+import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_screen.dart';
 
@@ -215,5 +216,30 @@ void main() {
     expect(find.text('Página 2 de 2 • 25 itens'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  test('updateProductName trims, ignores empty, and enqueues family outbox', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(() => db.close());
+    final repo = PantryRepository(db, clock: _FakeClock(DateTime(2026, 12, 9)));
+
+    final itemId = await repo.addProductAndItem(
+      pantryId: 'fam-1',
+      name: 'Arroz Antigo',
+      categoryKey: 'grains',
+      quantity: 1,
+    );
+    final item = await (db.select(db.pantryItems)..where((t) => t.id.equals(itemId))).getSingle();
+
+    await repo.updateProductName(item.productId, '   ');
+    var prod = await (db.select(db.products)..where((t) => t.id.equals(item.productId))).getSingle();
+    expect(prod.name, 'Arroz Antigo');
+
+    await repo.updateProductName(item.productId, '  Arroz Novo  ');
+    prod = await (db.select(db.products)..where((t) => t.id.equals(item.productId))).getSingle();
+    expect(prod.name, 'Arroz Novo');
+
+    final outbox = await db.select(db.syncOutbox).get();
+    expect(outbox.any((e) => e.entityType == 'product' && e.payloadJson.contains('Arroz Novo')), isTrue);
   });
 }

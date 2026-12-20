@@ -97,6 +97,48 @@ class _DetailBody extends ConsumerWidget {
 
   const _DetailBody({required this.entry, required this.now});
 
+  Future<void> _showRenameDialog(BuildContext context, PantryRepository repo, int productId, String currentName) async {
+    final controller = TextEditingController(text: currentName);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Alterar nome'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 80,
+          decoration: const InputDecoration(
+            labelText: 'Nome do produto',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (val) {
+            final t = val.trim();
+            if (t.isNotEmpty) Navigator.of(ctx).pop(t);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final t = controller.text.trim();
+              if (t.isNotEmpty) Navigator.of(ctx).pop(t);
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved != null && saved != currentName) {
+      await FeedbackService.selection();
+      await repo.updateProductName(productId, saved);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -181,18 +223,31 @@ class _DetailBody extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        prod.name,
-                        style: const TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary,
-                          height: 1.2,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              prod.name,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 24),
+                          tooltip: 'Alterar nome',
+                          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                          onPressed: () => _showRenameDialog(context, repo, prod.id, prod.name),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(

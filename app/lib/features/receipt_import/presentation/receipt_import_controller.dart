@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
 import 'package:dispensa_livre/features/family/data/family_sync_service.dart';
 import 'package:dispensa_livre/features/pantry/data/pantry_repository.dart';
 import 'package:dispensa_livre/features/pantry/presentation/pantry_providers.dart';
+import 'package:dispensa_livre/features/receipt_import/data/nfe_document_parser.dart';
 import 'package:dispensa_livre/features/receipt_import/data/receipt_fetcher.dart';
 import 'package:dispensa_livre/features/receipt_import/domain/nfce_qr_code.dart';
 import 'package:dispensa_livre/features/receipt_import/domain/receipt.dart';
@@ -28,7 +31,11 @@ class ReceiptImportState {
   int get includedTotalCents => items.where((i) => i.include).fold(0, (sum, i) => sum + (i.lineTotalCents ?? 0));
 }
 
-final receiptFetcherProvider = Provider<ReceiptFetcher>((ref) => ReceiptFetcher());
+final receiptFetcherProvider = Provider<ReceiptFetcher>((ref) {
+  final fetcher = ReceiptFetcher();
+  ref.onDispose(fetcher.client.close);
+  return fetcher;
+});
 
 class ReceiptImportController extends Notifier<ReceiptImportState> {
   /// Bumped on every new load, so a slow answer from an earlier receipt never
@@ -57,6 +64,33 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
       if (gen != _generation) return;
       state = ReceiptImportState(phase: ReceiptImportPhase.error, error: e.error);
     } catch (_) {
+      if (gen != _generation) return;
+      state = const ReceiptImportState(phase: ReceiptImportPhase.error, error: ReceiptFetchError.unreadable);
+    }
+  }
+
+  Future<void> loadFromDocumentBytes({required Uint8List bytes, required String fileName}) async {
+    final gen = ++_generation;
+    state = const ReceiptImportState(phase: ReceiptImportPhase.loading);
+    try {
+      final receipt = NfeDocumentParser.parseFile(bytes: bytes, fileName: fileName);
+      if (gen != _generation) return;
+      if (receipt.lines.isEmpty) {
+        debugPrint('NfeDocumentParser: 0 lines parsed for $fileName');
+        state = const ReceiptImportState(phase: ReceiptImportPhase.error, error: ReceiptFetchError.unreadable);
+        return;
+      }
+      final lines = ReceiptItemDraft.mergeDuplicates(receipt.lines);
+      state = ReceiptImportState(
+        phase: ReceiptImportPhase.ready,
+        receipt: receipt,
+        items: lines.map(ReceiptItemDraft.fromLine).toList(),
+      );
+      await _applyKnownCategories(gen);
+      if (gen != _generation) return;
+      unawaited(_enrichFromCatalog(gen));
+    } catch (e, st) {
+      debugPrint('NfeDocumentParser failed for $fileName: $e\n$st');
       if (gen != _generation) return;
       state = const ReceiptImportState(phase: ReceiptImportPhase.error, error: ReceiptFetchError.unreadable);
     }

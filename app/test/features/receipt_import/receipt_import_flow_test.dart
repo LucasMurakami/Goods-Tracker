@@ -147,6 +147,69 @@ void main() {
     expect(captcha.read(receiptImportControllerProvider).error, ReceiptFetchError.unreadable);
     captcha.dispose();
   });
+
+  test('retries once on transient first-scan network failure and succeeds', () async {
+    var calls = 0;
+    final retryContainer = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        receiptFetcherProvider.overrideWithValue(
+          ReceiptFetcher(
+            retryDelay: Duration.zero,
+            client: MockClient((req) async {
+              calls++;
+              if (calls == 1) throw const SocketLikeException();
+              return http.Response.bytes(utf8.encode(nationalPage), 200);
+            }),
+          ),
+        ),
+        productLookupServiceProvider.overrideWithValue(ProductLookupService(sources: [UserCatalogSource(db)])),
+      ],
+    );
+    addTearDown(retryContainer.dispose);
+
+    await retryContainer.read(receiptImportControllerProvider.notifier).load(qr);
+    expect(calls, 2);
+    expect(retryContainer.read(receiptImportControllerProvider).phase, ReceiptImportPhase.ready);
+  });
+
+  test('upgrades http:// gov.br QR URL to https:// and preserves cookies across redirects', () async {
+    final httpQr = NfceQrCode.tryParse('http://www.nfce.fazenda.sp.gov.br/qrcode?p=$spKey|2|1|1|ABC')!;
+    final seen = <http.Request>[];
+    final redirectContainer = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        receiptFetcherProvider.overrideWithValue(
+          ReceiptFetcher(
+            retryDelay: Duration.zero,
+            client: MockClient((req) async {
+              seen.add(req);
+              if (req.url.path == '/qrcode') {
+                return http.Response(
+                  '',
+                  302,
+                  headers: {
+                    'location': '/consulta',
+                    'set-cookie': 'JSESSIONID=abc123; Path=/; HttpOnly',
+                  },
+                );
+              }
+              return http.Response.bytes(utf8.encode(nationalPage), 200);
+            }),
+          ),
+        ),
+        productLookupServiceProvider.overrideWithValue(ProductLookupService(sources: [UserCatalogSource(db)])),
+      ],
+    );
+    addTearDown(redirectContainer.dispose);
+
+    await redirectContainer.read(receiptImportControllerProvider.notifier).load(httpQr);
+    expect(redirectContainer.read(receiptImportControllerProvider).phase, ReceiptImportPhase.ready);
+    expect(seen.length, 2);
+    expect(seen[0].url.scheme, 'https');
+    expect(seen[1].url.path, '/consulta');
+    expect(seen[1].headers['Cookie'], contains('JSESSIONID=abc123'));
+  });
 }
 
 /// A catalog that knows the product's name but not its category.

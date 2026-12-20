@@ -31,6 +31,9 @@ class ReceiptLine {
   final int? unitPriceCents;
   final int? totalCents;
 
+  /// Optional 8-digit Mercosul NCM code (present in NF-e XML and DANFE PDFs).
+  final String? ncm;
+
   const ReceiptLine({
     required this.description,
     this.code,
@@ -38,6 +41,7 @@ class ReceiptLine {
     required this.unit,
     this.unitPriceCents,
     this.totalCents,
+    this.ncm,
   });
 
   /// The code, when it is a valid GTIN-8/12/13/14 (check digit verified), so

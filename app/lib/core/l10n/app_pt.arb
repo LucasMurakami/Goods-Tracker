@@ -351,7 +351,7 @@
   "@reminderDigestBodyWithMore": {"description": "Reminder body when more products expire than are named", "placeholders": {"prefix": {"type": "String"}, "names": {"type": "String"}, "remainder": {"type": "int"}}},
   "reminderCheckInBody": "Abra o Despensa Livre para conferir a validade dos seus produtos.",
   "@reminderCheckInBody": {"description": "Gentle check-in notification sent after the last precomputed daily reminder"},
-  "receiptEntryTitle": "Ler nota fiscal",
+  "receiptEntryTitle": "Importar DANFE",
   "receiptScanHint": "Aponte para o QR Code quadrado no fim da nota fiscal",
   "receiptPasteLink": "Colar link da nota",
   "receiptPasteTitle": "Colar o link da nota",

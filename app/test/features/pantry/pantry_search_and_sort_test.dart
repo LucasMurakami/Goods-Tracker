@@ -84,9 +84,10 @@ void main() {
       expect(PantrySearch('leite ninho').matches(item('Leite integral', brand: 'Italac')), isFalse);
     });
 
-    test('category words match from their start only', () {
-      expect(PantrySearch('lati').matches(item('Danone', category: 'dairy')), isTrue);
-      expect(PantrySearch('ar').matches(item('Leite', category: 'dairy')), isFalse);
+    test('does not match unrelated items via category keywords', () {
+      expect(PantrySearch('chocolate').matches(item('Chocolate ao leite', category: 'snacks')), isTrue);
+      expect(PantrySearch('chocolate').matches(item('Salgadinho', category: 'snacks')), isFalse);
+      expect(PantrySearch('arroz').matches(item('Macarrão', category: 'grains')), isFalse);
     });
   });
 

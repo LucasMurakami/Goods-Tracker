@@ -1867,7 +1867,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiptEntryTitle.
   ///
   /// In pt, this message translates to:
-  /// **'Ler nota fiscal'**
+  /// **'Importar DANFE'**
   String get receiptEntryTitle;
 
   /// No description provided for @receiptScanHint.

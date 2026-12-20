@@ -9,6 +9,7 @@ import {
   handleRotateInvite,
 } from './families.ts';
 import { handleGetPhoto, handleUploadPhoto } from './photos.ts';
+import { checkRateLimit } from './rate_limit.ts';
 import { handleSyncFamily } from './sync.ts';
 import { type Env, errorResponse, jsonResponse } from './types.ts';
 
@@ -22,10 +23,22 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   if (method === 'POST' && path === '/v1/families') {
+    const rl = checkRateLimit(request, 'create_family', 5, 60_000);
+    if (!rl.allowed) {
+      const res = errorResponse('rate_limited', 'Too many requests, please try again later', 429);
+      res.headers.set('Retry-After', String(rl.retryAfterSec));
+      return res;
+    }
     return handleCreateFamily(request, env);
   }
 
   if (method === 'POST' && path === '/v1/families/join') {
+    const rl = checkRateLimit(request, 'join_family', 10, 60_000);
+    if (!rl.allowed) {
+      const res = errorResponse('rate_limited', 'Too many requests, please try again later', 429);
+      res.headers.set('Retry-After', String(rl.retryAfterSec));
+      return res;
+    }
     return handleJoinFamily(request, env);
   }
 

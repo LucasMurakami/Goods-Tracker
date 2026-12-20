@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,169 @@ import 'package:dispensa_livre/core/widgets/app_back_button.dart';
 import 'package:dispensa_livre/features/receipt_import/domain/nfce_qr_code.dart';
 import 'package:dispensa_livre/features/receipt_import/presentation/receipt_import_controller.dart';
 import 'package:dispensa_livre/features/scanner/presentation/scanner_view.dart';
+
+/// Hub screen for importing a receipt or NF-e without opening the camera
+/// until the user explicitly chooses the QR Code scanner.
+class ReceiptImportHomeScreen extends ConsumerStatefulWidget {
+  const ReceiptImportHomeScreen({super.key});
+
+  @override
+  ConsumerState<ReceiptImportHomeScreen> createState() => _ReceiptImportHomeScreenState();
+}
+
+class _ReceiptImportHomeScreenState extends ConsumerState<ReceiptImportHomeScreen> {
+  Future<void> _pickNfeFile() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'xml'],
+      );
+      if (files.isEmpty || !mounted) return;
+      final picked = files.first;
+      final bytes = picked.path != null ? await File(picked.path!).readAsBytes() : null;
+      if (bytes == null || !mounted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Não foi possível ler o arquivo selecionado.')),
+          );
+        }
+        return;
+      }
+      unawaited(
+        ref.read(receiptImportControllerProvider.notifier).loadFromDocumentBytes(
+              bytes: bytes,
+              fileName: picked.name,
+            ),
+      );
+      await context.push('/add/receipt/review');
+    } catch (e) {
+      debugPrint('ReceiptImportHomeScreen._pickNfeFile error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível abrir o seletor de arquivos.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _pasteLink() async {
+    final qr = await showModalBottomSheet<NfceQrCode>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _PasteLinkSheet(),
+    );
+    if (qr != null && mounted) {
+      unawaited(ref.read(receiptImportControllerProvider.notifier).load(qr));
+      await context.push('/add/receipt/review');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.receiptEntryTitle),
+        leading: const AppBackButton(fallbackRoute: '/add'),
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.paddingOf(context).bottom + 32,
+        ),
+        children: [
+          Text(
+            'Como você quer importar?',
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Escolha um arquivo PDF/XML do DANFE ou leia o QR Code do cupom.',
+            style: TextStyle(fontSize: 16, color: AppTheme.textSecondary),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _pickNfeFile,
+            icon: const Icon(Icons.upload_file_rounded, size: 28),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Importar arquivo PDF ou XML',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'Para DANFE (PDF) ou XML baixado do e-mail, WhatsApp ou loja',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
+                  ),
+                ],
+              ),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.brandRed,
+              foregroundColor: Colors.white,
+              alignment: Alignment.centerLeft,
+              minimumSize: const Size.fromHeight(72),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/add/receipt/scan'),
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 28),
+            label: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ler QR Code do cupom',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'Aponte a câmera para o QR Code no fim da nota',
+                    style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.textPrimary,
+              alignment: Alignment.centerLeft,
+              minimumSize: const Size.fromHeight(72),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _pasteLink,
+            icon: const Icon(Icons.link_rounded, size: 24),
+            label: Text(
+              l10n.receiptPasteLink,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.textPrimary,
+              minimumSize: const Size.fromHeight(56),
+              side: const BorderSide(color: AppTheme.borderHairline, width: 1.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Camera pointed at the QR code at the bottom of a store receipt. Anything
 /// that is not a receipt QR code keeps the camera open with a plain-language
@@ -97,7 +262,7 @@ class _ReceiptScanScreenState extends ConsumerState<ReceiptScanScreen> with Rout
             manualIcon: Icons.link_rounded,
             onBarcodeScanned: _onScanned,
             onManualFallback: _pasteLink,
-            onClose: () => AppBackButton.goBack(context, fallbackRoute: '/add'),
+            onClose: () => AppBackButton.goBack(context, fallbackRoute: '/add/receipt'),
           ),
           if (_showWrongCode)
             Positioned(

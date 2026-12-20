@@ -1119,7 +1119,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Abra o Despensa Livre para conferir a validade dos seus produtos.';
 
   @override
-  String get receiptEntryTitle => 'Ler nota fiscal';
+  String get receiptEntryTitle => 'Importar DANFE';
 
   @override
   String get receiptScanHint =>

@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:dispensa_livre/features/categories/domain/app_categories.dart';
+import 'package:dispensa_livre/features/receipt_import/domain/ncm_category_mapper.dart';
 import 'package:dispensa_livre/features/receipt_import/domain/receipt.dart';
 
 /// One receipt line turned into a pantry product the user can review before
@@ -74,7 +75,9 @@ class ReceiptItemDraft {
 
   factory ReceiptItemDraft.fromLine(ReceiptLine line) {
     final name = ReceiptNames.tidy(line.description);
-    final category = AppCategories.guessFromName(name) ?? AppCategories.defaultCategory.key;
+    final category = AppCategories.guessFromName(name) ??
+        NcmCategoryMapper.categoryForNcm(line.ncm) ??
+        AppCategories.defaultCategory.key;
 
     final int quantity;
     final String? label;
@@ -122,6 +125,7 @@ class ReceiptItemDraft {
           totalCents: (prev.totalCents == null && l.totalCents == null)
               ? null
               : (prev.totalCents ?? 0) + (l.totalCents ?? 0),
+          ncm: prev.ncm ?? l.ncm,
         );
       }
     }

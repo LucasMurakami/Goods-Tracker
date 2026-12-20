@@ -299,10 +299,8 @@ final activePantryItemsProvider = Provider<AsyncValue<List<PantryItemWithProduct
 });
 
 /// Search over the pantry that forgives accents and case ("feijao" finds
-/// "Feijão") and needs every typed word to match: the product name, brand,
-/// barcode, category name, or the start of a word that describes the
-/// category ("lati" finds milk). Category words only count from their start,
-/// so a short fragment like "ar" does not match half the pantry.
+/// "Feijão") and needs every typed word to match the product name, brand,
+/// or barcode.
 class PantrySearch {
   final List<String> _words;
 
@@ -315,15 +313,11 @@ class PantrySearch {
     if (_words.isEmpty) return true;
     final product = it.product;
     final text = AppCategories.normalize(
-      [product.name, product.brand ?? '', AppCategories.labelFor(product.categoryKey)].join(' '),
+      [product.name, product.brand ?? ''].join(' '),
     );
     final barcode = product.barcode ?? '';
-    final categoryWords = AppCategories.normalize(AppCategories.keywordsFor(product.categoryKey)).split(' ');
     return _words.every(
-      (w) =>
-          text.contains(w) ||
-          (barcode.isNotEmpty && barcode.contains(w)) ||
-          (w.length >= 3 && categoryWords.any((k) => k.startsWith(w))),
+      (w) => text.contains(w) || (barcode.isNotEmpty && barcode.contains(w)),
     );
   }
 }

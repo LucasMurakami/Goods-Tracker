@@ -133,9 +133,14 @@ final appRouter = GoRouter(
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const StepDoneScreen(),
     ),
-    // Bulk add from a store receipt (NFC-e QR code)
+    // Bulk add from a store receipt (NF-e PDF/XML or NFC-e QR code)
     GoRoute(
       path: '/add/receipt',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const ReceiptImportHomeScreen(),
+    ),
+    GoRoute(
+      path: '/add/receipt/scan',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (context, state) => const ReceiptScanScreen(),
     ),
