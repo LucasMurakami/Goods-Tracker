@@ -12,6 +12,7 @@ class ReceiptItemDraft {
   final String? brand;
   final String? barcode;
   final String? imageUrl;
+  final String? photoPath;
   final String categoryKey;
   final String location;
   final int quantity;
@@ -31,6 +32,7 @@ class ReceiptItemDraft {
     this.brand,
     this.barcode,
     this.imageUrl,
+    this.photoPath,
     required this.categoryKey,
     required this.location,
     required this.quantity,
@@ -48,6 +50,8 @@ class ReceiptItemDraft {
     String? name,
     String? brand,
     String? imageUrl,
+    String? photoPath,
+    bool clearPhotoPath = false,
     String? categoryKey,
     String? location,
     int? quantity,
@@ -63,6 +67,7 @@ class ReceiptItemDraft {
       brand: brand ?? this.brand,
       barcode: barcode,
       imageUrl: imageUrl ?? this.imageUrl,
+      photoPath: clearPhotoPath ? null : (photoPath ?? this.photoPath),
       categoryKey: categoryKey ?? this.categoryKey,
       location: location ?? this.location,
       quantity: quantity ?? this.quantity,

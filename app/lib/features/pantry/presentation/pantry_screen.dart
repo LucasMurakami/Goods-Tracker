@@ -149,18 +149,20 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   final groups = groupedAsync.asData?.value ?? const <GroupedPantryItem>[];
                   final isFiltered = searchQuery.isNotEmpty || selectedLocFilter != 'all' || selectedCatFilter != 'all';
 
-                  // A–Z is one alphabetical list; by expiry, what needs using
+                  // A–Z and Últimos adicionados are flat lists; by expiry, what needs using
                   // now gets its own shelf on top.
                   final byName = sort == 'name';
-                  final useFirst = byName
+                  final byRecent = sort == 'recent';
+                  final flatList = byName || byRecent;
+                  final useFirst = flatList
                       ? const <GroupedPantryItem>[]
                       : groups.where((g) => _needsAttentionNow(g, now)).toList();
-                  final rest = byName ? groups : groups.where((g) => !_needsAttentionNow(g, now)).toList();
+                  final rest = flatList ? groups : groups.where((g) => !_needsAttentionNow(g, now)).toList();
 
                   final families = ref.watch(familyPantriesStreamProvider).asData?.value ?? const [];
                   final activePantry = ref.watch(activePantryProvider);
                   final scopeKey =
-                      '$activePantry|$selectedLocFilter|$selectedCatFilter|$searchQuery|$byName';
+                      '$activePantry|$selectedLocFilter|$selectedCatFilter|$searchQuery|$sort';
                   if (scopeKey != _paginationScopeKey) {
                     _paginationScopeKey = scopeKey;
                     _currentPage = 1;
@@ -241,7 +243,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                           SliverToBoxAdapter(
                             child: ShelfTitle(
                               title:
-                                  '${byName
+                                  '${byRecent
+                                      ? 'Últimos adicionados'
+                                      : byName
                                       ? l10n.homeAzTitle
                                       : useFirst.isEmpty
                                       ? l10n.homeAllTitle
@@ -1131,7 +1135,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
             ),
             const SizedBox(width: 8),
             PillChip(
-              label: ref.watch(pantrySortProvider) == 'name' ? l10n.sortChipName : l10n.sortChipExpiry,
+              label: switch (ref.watch(pantrySortProvider)) {
+                'name' => l10n.sortChipName,
+                'recent' => 'Últimos adicionados',
+                _ => l10n.sortChipExpiry,
+              },
               icon: Icons.swap_vert_rounded,
               showDropdown: true,
               onTap: () => _showSortSheet(context),
@@ -1198,6 +1206,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                 ),
                 const SizedBox(height: 16),
                 option('expiry', l10n.sortOptionExpiry, Icons.event_rounded),
+                const SizedBox(height: 10),
+                option('recent', 'Últimos adicionados', Icons.schedule_rounded),
                 const SizedBox(height: 10),
                 option('name', l10n.sortOptionName, Icons.sort_by_alpha_rounded),
               ],

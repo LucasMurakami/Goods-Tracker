@@ -2,7 +2,7 @@ name: dispensa_livre
 description: "Dispensa Livre - organizador de despensa acessivel para idosos."
 publish_to: 'none'
 
-version: 0.2.1+3
+version: 0.2.3+4
 
 environment:
   sdk: ^3.13.5

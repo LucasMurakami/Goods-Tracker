@@ -104,20 +104,33 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
   /// the user gave it then (they may have fixed our guess by hand).
   Future<void> _applyKnownCategories(int gen) async {
     _learned.clear();
-    Map<String, String> known;
+    final repo = ref.read(pantryRepositoryProvider);
+    final names = state.items.map((i) => i.name).toList();
+    Map<String, String> known = const {};
+    Map<String, ({String? photoPath, String? imageUrl})> knownPhotos = const {};
     try {
-      known = await ref.read(pantryRepositoryProvider).knownCategoriesByName(state.items.map((i) => i.name));
+      known = await repo.knownCategoriesByName(names);
+      knownPhotos = await repo.knownPhotosByName(names);
     } catch (_) {
       return;
     }
-    if (!ref.mounted || known.isEmpty || gen != _generation) return;
+    if (!ref.mounted || (known.isEmpty && knownPhotos.isEmpty) || gen != _generation) return;
     final items = [...state.items];
     for (var i = 0; i < items.length; i++) {
-      final key = known[items[i].name.toLowerCase()];
-      if (key == null) continue;
-      _learned.add(i);
-      if (key == items[i].categoryKey) continue;
-      items[i] = items[i].copyWith(categoryKey: key, location: AppCategories.defaultLocationFor(key));
+      final lowerName = items[i].name.toLowerCase();
+      final key = known[lowerName];
+      final photo = knownPhotos[lowerName];
+      var updated = items[i];
+      if (key != null) {
+        _learned.add(i);
+        if (key != updated.categoryKey) {
+          updated = updated.copyWith(categoryKey: key, location: AppCategories.defaultLocationFor(key));
+        }
+      }
+      if (photo != null && updated.photoPath == null && updated.imageUrl == null) {
+        updated = updated.copyWith(photoPath: photo.photoPath, imageUrl: photo.imageUrl);
+      }
+      items[i] = updated;
     }
     state = ReceiptImportState(phase: state.phase, receipt: state.receipt, items: items);
   }
@@ -164,6 +177,7 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
               name: found.name,
               brand: found.brand,
               imageUrl: found.imageUrl,
+              photoPath: current.photoPath ?? found.photoPath,
               quantityLabel: current.line.isMeasured ? null : found.quantityLabel,
               categoryKey: category,
               location: category == current.categoryKey ? current.location : AppCategories.defaultLocationFor(category),
@@ -209,6 +223,7 @@ class ReceiptImportController extends Notifier<ReceiptImportState> {
           brand: i.brand,
           quantityLabel: i.quantityLabel,
           imageUrl: i.imageUrl,
+          photoPath: i.photoPath,
           categoryKey: i.categoryKey,
           quantity: i.quantity,
           priceCents: i.priceCents,

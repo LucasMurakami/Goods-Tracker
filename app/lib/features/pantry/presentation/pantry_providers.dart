@@ -336,7 +336,7 @@ class PantrySortNotifier extends Notifier<String> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_prefKey);
-    if (saved == 'expiry' || saved == 'name') state = saved!;
+    if (saved == 'expiry' || saved == 'name' || saved == 'recent') state = saved!;
   }
 
   Future<void> setSort(String sort) async {
@@ -375,6 +375,12 @@ class GroupedPantryItem {
 
   /// Set of distinct storage locations where batches of this product are kept.
   Set<String> get locations => batches.map((b) => b.item.location).toSet();
+
+  /// Most recent addition timestamp across all batches.
+  DateTime get latestAddedAt => batches.map((b) => b.item.addedAt).reduce((a, b) => a.isAfter(b) ? a : b);
+
+  /// Highest item row id across all batches (tie-breaker for same-millisecond inserts).
+  int get latestItemId => batches.map((b) => b.item.id).reduce((a, b) => a > b ? a : b);
 }
 
 /// Provider that aggregates active pantry items grouped by product.
@@ -409,6 +415,14 @@ final groupedActivePantryItemsProvider = Provider<AsyncValue<List<GroupedPantryI
       groups.sort((a, b) {
         final byName = AppCategories.normalize(a.product.name).compareTo(AppCategories.normalize(b.product.name));
         return byName != 0 ? byName : a.product.name.compareTo(b.product.name);
+      });
+      return groups;
+    }
+
+    if (sort == 'recent') {
+      groups.sort((a, b) {
+        final byDate = b.latestAddedAt.compareTo(a.latestAddedAt);
+        return byDate != 0 ? byDate : b.latestItemId.compareTo(a.latestItemId);
       });
       return groups;
     }

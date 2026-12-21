@@ -20,6 +20,7 @@ class NewPantryEntry {
   final String? brand;
   final String? quantityLabel;
   final String? imageUrl;
+  final String? photoPath;
   final String? categoryKey;
   final int quantity;
   final int? priceCents;
@@ -32,6 +33,7 @@ class NewPantryEntry {
     this.brand,
     this.quantityLabel,
     this.imageUrl,
+    this.photoPath,
     this.categoryKey,
     required this.quantity,
     this.priceCents,
@@ -139,6 +141,7 @@ class PantryRepository {
             brand: e.brand,
             quantityLabel: e.quantityLabel,
             imageUrl: e.imageUrl,
+            photoPath: e.photoPath,
             categoryKey: e.categoryKey,
             source: 'receipt',
             quantity: e.quantity,
@@ -151,6 +154,33 @@ class PantryRepository {
       }
       return ids;
     });
+  }
+
+  Future<Map<String, ({String? photoPath, String? imageUrl})>> knownPhotosByName(
+    Iterable<String> names,
+  ) async {
+    final lowered = names.map((n) => n.trim().toLowerCase()).where((n) => n.isNotEmpty).toSet();
+    if (lowered.isEmpty) return const {};
+
+    final rows = await (db.select(db.products)
+          ..where((t) => t.deletedAt.isNull() & t.name.lower().isIn(lowered))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .get();
+
+    final map = <String, ({String? photoPath, String? imageUrl})>{};
+    for (final row in rows) {
+      final hasLocal = row.photoPath != null && row.photoPath!.trim().isNotEmpty;
+      final hasRemote = row.imageUrl != null && row.imageUrl!.trim().isNotEmpty;
+      if (!hasLocal && !hasRemote) continue;
+      map.putIfAbsent(
+        row.name.trim().toLowerCase(),
+        () => (
+          photoPath: hasLocal ? row.photoPath : null,
+          imageUrl: hasRemote ? row.imageUrl : null,
+        ),
+      );
+    }
+    return map;
   }
 
   /// The category the user already gave each of these product names, so a
@@ -249,9 +279,37 @@ class PantryRepository {
             payload: _productToPayload(restoredProd),
             clientTs: nowMs,
           );
+        } else if (photoPath != null && photoPath.isNotEmpty && pantryId != 'personal') {
+          onFamilyMutation?.call();
         }
       }
     } else {
+      var resolvedPhotoPath = (photoPath != null && photoPath.trim().isNotEmpty) ? photoPath : null;
+      var resolvedImageUrl = (imageUrl != null && imageUrl.trim().isNotEmpty) ? imageUrl : null;
+      if (resolvedPhotoPath == null && resolvedImageUrl == null) {
+        final cleanBarcode = barcode?.trim();
+        final candidates = await (db.select(db.products)
+              ..where((tbl) {
+                final byName = tbl.name.lower().equals(name.trim().toLowerCase());
+                if (cleanBarcode != null && cleanBarcode.isNotEmpty) {
+                  return tbl.deletedAt.isNull() & (tbl.barcode.equals(cleanBarcode) | byName);
+                }
+                return tbl.deletedAt.isNull() & byName;
+              })
+              ..orderBy([(tbl) => OrderingTerm.desc(tbl.updatedAt)])
+              ..limit(5))
+            .get();
+        for (final c in candidates) {
+          if (resolvedPhotoPath == null && c.photoPath != null && c.photoPath!.trim().isNotEmpty) {
+            resolvedPhotoPath = c.photoPath;
+          }
+          if (resolvedImageUrl == null && c.imageUrl != null && c.imageUrl!.trim().isNotEmpty) {
+            resolvedImageUrl = c.imageUrl;
+          }
+          if (resolvedPhotoPath != null && resolvedImageUrl != null) break;
+        }
+      }
+
       prodSyncId = uuid.v4();
       final prodFieldTs = _mergeFieldTs(
         null,
@@ -266,8 +324,8 @@ class PantryRepository {
               barcode: Value(barcode),
               brand: Value(brand),
               quantityLabel: Value(quantityLabel),
-              imageUrl: Value(imageUrl),
-              photoPath: Value(photoPath),
+              imageUrl: Value(resolvedImageUrl),
+              photoPath: Value(resolvedPhotoPath),
               categoryKey: Value(categoryKey),
               source: Value(source),
               updatedAt: Value(now),

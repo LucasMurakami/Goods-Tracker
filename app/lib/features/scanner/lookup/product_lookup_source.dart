@@ -53,13 +53,29 @@ class UserCatalogSource implements ProductLookupSource {
     final cleanBarcode = barcode.trim();
     if (cleanBarcode.isEmpty) return null;
 
-    final product = await (db.select(db.products)
+    final rows = await (db.select(db.products)
           ..where((tbl) => tbl.barcode.equals(cleanBarcode) & tbl.deletedAt.isNull())
           ..orderBy([(tbl) => OrderingTerm.desc(tbl.updatedAt)])
-          ..limit(1))
-        .getSingleOrNull();
+          ..limit(5))
+        .get();
 
-    if (product == null) return null;
+    if (rows.isEmpty) return null;
+    final product = rows.first;
+
+    String? resolvedPhotoPath =
+        (product.photoPath != null && product.photoPath!.trim().isNotEmpty) ? product.photoPath : null;
+    String? resolvedImageUrl =
+        (product.imageUrl != null && product.imageUrl!.trim().isNotEmpty) ? product.imageUrl : null;
+    if (resolvedPhotoPath == null || resolvedImageUrl == null) {
+      for (final r in rows.skip(1)) {
+        if (resolvedPhotoPath == null && r.photoPath != null && r.photoPath!.trim().isNotEmpty) {
+          resolvedPhotoPath = r.photoPath;
+        }
+        if (resolvedImageUrl == null && r.imageUrl != null && r.imageUrl!.trim().isNotEmpty) {
+          resolvedImageUrl = r.imageUrl;
+        }
+      }
+    }
 
     // Check latest price record for AC7.2
     final lastPriceRecord =
@@ -74,8 +90,8 @@ class UserCatalogSource implements ProductLookupSource {
       name: product.name,
       brand: product.brand,
       quantityLabel: product.quantityLabel,
-      imageUrl: product.imageUrl,
-      photoPath: product.photoPath,
+      imageUrl: resolvedImageUrl,
+      photoPath: resolvedPhotoPath,
       categoryKey: product.categoryKey,
       source: 'user',
       lastPriceDate: lastPriceRecord?.recordedAt,

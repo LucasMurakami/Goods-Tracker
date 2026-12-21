@@ -242,4 +242,72 @@ void main() {
     final outbox = await db.select(db.syncOutbox).get();
     expect(outbox.any((e) => e.entityType == 'product' && e.payloadJson.contains('Arroz Novo')), isTrue);
   });
+
+  test('recent sort orders grouped items newest-first by addedAt', () async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(() => db.close());
+
+    var now = DateTime(2026, 12, 1, 10, 0);
+    final repo = PantryRepository(db, clock: _FakeClock(now));
+    await repo.addProductAndItem(name: 'Item Antigo', quantity: 1);
+
+    final laterRepo = PantryRepository(db, clock: _FakeClock(now.add(const Duration(hours: 2))));
+    await laterRepo.addProductAndItem(name: 'Item Novo', quantity: 1);
+
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        pantryRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sub = container.listen(scopedActivePantryItemsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await container.read(scopedActivePantryItemsProvider.future);
+
+    await container.read(pantrySortProvider.notifier).setSort('recent');
+    final groups = container.read(groupedActivePantryItemsProvider).asData!.value;
+    expect(groups.first.product.name, 'Item Novo');
+    expect(groups.last.product.name, 'Item Antigo');
+  });
+
+  test('reuses existing product photo on re-add and saves receipt photoPath', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(() => db.close());
+    final repo = PantryRepository(db, clock: _FakeClock(DateTime(2026, 12, 9)));
+
+    // 1. Add product with a local photo in personal pantry
+    await repo.addProductAndItem(
+      pantryId: 'personal',
+      name: 'Café Torrado',
+      barcode: '7891000100103',
+      photoPath: '/tmp/cafe.jpg',
+      quantity: 1,
+    );
+
+    // 2. Re-add same product in a family pantry without specifying photoPath -> should reuse
+    final famItemId = await repo.addProductAndItem(
+      pantryId: 'fam-1',
+      name: 'Café Torrado',
+      barcode: '7891000100103',
+      quantity: 1,
+    );
+    final famItem = await (db.select(db.pantryItems)..where((t) => t.id.equals(famItemId))).getSingle();
+    final famProd = await (db.select(db.products)..where((t) => t.id.equals(famItem.productId))).getSingle();
+    expect(famProd.photoPath, '/tmp/cafe.jpg');
+
+    // 3. Receipt import saves NewPantryEntry.photoPath
+    final receiptIds = await repo.addReceiptItems([
+      const NewPantryEntry(
+        name: 'Biscoito Caseiro',
+        photoPath: '/tmp/biscoito.jpg',
+        quantity: 2,
+      ),
+    ]);
+    final recItem = await (db.select(db.pantryItems)..where((t) => t.id.equals(receiptIds.first))).getSingle();
+    final recProd = await (db.select(db.products)..where((t) => t.id.equals(recItem.productId))).getSingle();
+    expect(recProd.photoPath, '/tmp/biscoito.jpg');
+  });
 }

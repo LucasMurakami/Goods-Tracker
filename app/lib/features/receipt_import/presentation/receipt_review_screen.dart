@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:dispensa_livre/app/theme/app_theme.dart';
 import 'package:dispensa_livre/core/feedback/feedback_service.dart';
 import 'package:dispensa_livre/core/l10n/generated/app_localizations.dart';
+import 'package:dispensa_livre/core/services/image_picker_service.dart';
 import 'package:dispensa_livre/core/time/clock.dart';
 import 'package:dispensa_livre/core/widgets/app_back_button.dart';
 import 'package:dispensa_livre/core/widgets/confirm_dialog.dart';
@@ -347,6 +348,7 @@ class _ReceiptRow extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 4),
                       child: ProductThumb(
                         imageUrl: item.imageUrl,
+                        photoPath: item.photoPath,
                         categoryKey: item.categoryKey,
                         size: 56,
                         borderRadius: 14,
@@ -689,6 +691,45 @@ class _ReceiptItemSheetState extends ConsumerState<_ReceiptItemSheet> {
                           fontSize: 15,
                           color: AppTheme.textSecondary,
                         ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          ProductThumb(
+                            imageUrl: _draft.imageUrl,
+                            photoPath: _draft.photoPath,
+                            categoryKey: _draft.categoryKey,
+                            size: 64,
+                            borderRadius: 14,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final photo = await ref.read(imagePickerServiceProvider).pickOrTakePhoto(
+                                      context: context,
+                                      allowRemove: _draft.photoPath != null,
+                                    );
+                                if (photo != null && mounted) {
+                                  setState(() {
+                                    _draft = photo.isEmpty
+                                        ? _draft.copyWith(clearPhotoPath: true)
+                                        : _draft.copyWith(photoPath: photo);
+                                  });
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              icon: const Icon(Icons.photo_camera_outlined, size: 22),
+                              label: Text(
+                                _draft.photoPath != null ? l10n.detailChangePhoto : 'Tirar ou escolher foto',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       label(l10n.receiptEditName),
                       TextField(

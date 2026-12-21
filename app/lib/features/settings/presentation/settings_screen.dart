@@ -134,7 +134,7 @@ class SettingsScreen extends ConsumerWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             leading: Icon(Icons.info_outline, size: 34, color: theme.colorScheme.primary),
             title: Text(l10n.settingsAbout, style: theme.textTheme.titleMedium),
-            subtitle: const Text('Versão 0.2.1', style: TextStyle(fontSize: 15)),
+            subtitle: const Text('Versão 0.2.3', style: TextStyle(fontSize: 15)),
             trailing: const Icon(Icons.arrow_forward_ios, size: 18),
             onTap: () => _openSubmenu(context, const _AboutSettingsScreen()),
           ),
@@ -477,7 +477,7 @@ class _AboutSettingsScreen extends StatelessWidget {
           MediaQuery.paddingOf(context).bottom + 32,
         ),
         children: [
-          const Text('Versão 0.2.1', style: TextStyle(fontSize: 16, color: AppTheme.textSecondary)),
+          const Text('Versão 0.2.3', style: TextStyle(fontSize: 16, color: AppTheme.textSecondary)),
           const SizedBox(height: 12),
           Text(l10n.settingsAboutDescription, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 16),
